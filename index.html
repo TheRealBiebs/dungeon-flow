@@ -1,0 +1,1307 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dungeon Flow — Cyclic dungeon generator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#222e39;background:#faf9f4;font:15px "Segoe UI",Arial,sans-serif;--line:#dcdacf;--red:#ac4127}button,select{font:inherit;color:inherit;cursor:pointer}button{background:transparent;border:1px solid transparent;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:9px;font-weight:600;font-size:14px}button:hover:not(:disabled){background:#ebe8df}button:disabled{opacity:.32;cursor:default}button svg,.icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}header,.row,.tools,.group,footer{display:flex;align-items:center}header{height:76px;padding:0 3%;gap:12px;border-bottom:1px solid var(--line);background:#fffef9}h1,h2{font-family:Georgia,serif;letter-spacing:-1px;margin:0}h1{font-size:29px}h2{font-size:26px}.push{margin-left:auto}#save,.group{background:#fffef9;border:1px solid #d1cec2;box-shadow:0 2px 4px #30231208}#save{padding:10px 16px;margin-left:12px}#save:hover{background:#eeeae1}main{display:grid;grid-template-columns:clamp(320px,28vw,390px) 1fr;height:calc(100dvh - 76px);min-height:610px}aside{background:#fffef9;border-right:1px solid var(--line);overflow:auto;padding:27px clamp(19px,2vw,32px);scrollbar-width:thin}#roll{background:var(--red);color:white;width:100%;font-size:16px;height:48px;margin:20px 0 1px;box-shadow:0 2px 3px #450c061c}#roll:hover{background:#92361f}#roll svg{width:24px;height:24px}label{display:flex;align-items:center;gap:7px;font-size:13px;color:#535956;cursor:pointer}input{accent-color:var(--red);margin:0;width:15px;height:15px}article{padding:20px 0;border-bottom:1px solid var(--line)}strong{display:block;font:700 11px "Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:1.6px;color:var(--c);margin-bottom:5px}.row{gap:8px}.die{width:45px;flex:none;color:var(--c)}.row button{border:1px solid var(--line);padding:7px}.choose{flex:1;min-width:0;position:relative}.choose svg{position:absolute;right:0;bottom:2px;pointer-events:none;width:16px}select{width:100%;appearance:none;background:none;border:0;font: bold 18px Georgia;letter-spacing:-.4px;padding:0 15px 0 0;text-overflow:ellipsis}select:hover{color:var(--c)}p{line-height:1.45;font-size:14px;color:#525a5e;margin:9px 0 0}.extra{font-size:13px;color:var(--c);font-weight:600;margin-top:6px}.credit{font:italic 13px/1.55 Georgia;color:#66695f;margin-top:20px}
+section{position:relative;overflow:hidden;background:radial-gradient(#c9c6b8aa .8px,transparent 1px) center/19px 19px,#f7f5ed;display:flex;flex-direction:column}.tools{justify-content:space-between;padding:20px 24px 0;z-index:1}.group{border-radius:9px;padding:3px}.group button{padding:7px 12px;font-size:13px}.group button.active{color:white;background:#263542}.zoom button{padding:7px}.zoom span{font-size:13px;text-align:center;width:48px;font-variant-numeric:tabular-nums}#fit{border-left:1px solid var(--line);border-radius:0;margin-left:3px}#board{flex:1;min-height:0;touch-action:none;cursor:grab}#board:active{cursor:grabbing}#board svg{display:block;width:100%;height:100%}footer{justify-content:center;gap:24px;flex-wrap:wrap;font-size:13px;color:#464e50;padding:15px 8px;background:#fffef9df;border-top:1px solid var(--line)}footer span{display:flex;align-items:center;gap:7px}footer b{font-size:18px;color:#233342}i{width:24px;border-top:2px dashed} 
+@media(max-width:1000px){.tools{padding:14px 10px 0}footer{gap:12px}.group button{padding:7px}select{font-size:17px}}
+@media(max-width:760px){header{height:60px;gap:4px}h1{font-size:22px}header>svg{width:32px}#save{padding:8px;margin-left:0}#save span{display:none}main{display:flex;flex-direction:column;height:auto}section{order:-1;height:clamp(380px,96vw,565px)}aside{border-top:1px solid var(--line);padding:20px}footer{font-size:11px;gap:10px;padding:6px}footer b{font-size:14px}.zoom span{width:37px}.tools{padding:9px 7px 0}.group button{font-size:12px;padding:6px}}
+
+.slot{cursor:pointer;outline:none}.slot:hover rect,.slot:focus rect{stroke:#e6992a;stroke-width:5}.slot:hover circle,.slot:focus circle{fill:#f5ae4233}
+#board svg{overflow:visible}#board{overflow:hidden}article{overflow-wrap:anywhere}article.new{animation:flash 2s ease-out}@keyframes flash{from{background:#ffd899}}
+
+.row .remove{color:#9b3921;margin-left:-4px}
+.row .remove:hover,.row .remove:focus-visible{background:#fae2da;border-color:#c66b53}
+#board .marked{filter:drop-shadow(0 0 5px #d67925)}
+#board .muted{opacity:.32}
+article .row{gap:6px}article .row button{padding:6px}
+
+.wildRow{display:flex;align-items:center;justify-content:space-between;margin-top:16px;background:#f3efe7;border-radius:7px;padding:10px 12px;color:#413b33}
+.wildRow label{font-weight:600;font-size:14px;color:inherit}
+.wildRow small{font-size:12px}
+#wild{appearance:none;width:32px;height:18px;background:#8b8981;border-radius:20px;padding:3px}
+#wild:checked{background:var(--red)}
+#wild:before{display:block;content:"";background:white;width:12px;height:12px;border-radius:50%}
+#wild:checked:before{transform:translateX(14px)}
+#roll{margin-top:12px}
+[hidden]{display:none!important}
+body{--c:#9d402b}
+header{height:61px;padding:0 2%;gap:9px}header>svg{width:38px}h1{font-size:26px}h2{font-size:23px}
+.border{border:1px solid #d5d1c7;background:#fffdf7}
+.rust,.rust:hover:not(:disabled){background:var(--red);color:white}.rust:hover:not(:disabled){background:#8b321c}
+#mast,.namebar,.picker,.mini,.field,.checks,.exits,.selectline,.sticky,#subbar,#subtools{display:flex;align-items:center;gap:8px}
+#mast{padding:9px 2%;background:#eeeae0;border-bottom:1px solid #d7d2c7}
+#meta{margin-right:auto;color:#555c5b;font-size:13px;white-space:nowrap}
+.namebar{gap:1px;min-width:0}#siteTitle{font:700 20px Georgia;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;letter-spacing:-.45px;padding:4px}
+#site,#new{flex:none}
+main{height:calc(100dvh - 119px);min-height:490px;grid-template-columns:clamp(335px,28vw,405px) 1fr}
+aside{padding:18px 22px}
+.sliderbox{border-bottom:1px solid var(--line);margin-bottom:17px;padding-bottom:12px}
+.sliderbox label,.range label{font-size:14px;font-weight:600;color:#293740;justify-content:space-between}
+output{color:#a53d22;background:#f8e8da;border-radius:5px;padding:3px 9px;font-weight:700}
+input[type=range]{width:100%;height:18px;margin-top:6px;display:block}
+.tools{padding:14px 16px 0;gap:6px;flex-wrap:wrap}
+#subbar{margin:9px 16px 0;justify-content:space-between}
+#subbar button,.exits button{font-size:12px;padding:6px 9px}
+#subbar .active,#site.active{background:#e4e0d5;color:#903a27}
+#subtools{margin-left:auto}
+.group button{padding:7px 10px}
+.zoom button{padding:6px}
+#board [data-room]{cursor:pointer;outline:none}
+#board [data-room]:hover .target,#board [data-room]:focus-visible .target{stroke:#bb4925;stroke-width:5}
+#inspect select,#modal select{font:600 14px Segoe UI,Arial,sans-serif;border:1px solid var(--line);padding:8px;background:white;border-radius:6px;appearance:auto;letter-spacing:0}
+#kind{margin-bottom:12px}
+.picker,.exits{margin:12px 0}.exits{flex-wrap:wrap;gap:5px}
+.picker select{min-width:0}.picker button{font-size:20px;padding:4px 11px}
+h3{font:bold 18px Georgia;margin:20px 0 10px}
+#inspect .role{font:18px Georgia;color:#27363d;margin:6px 0}
+summary{cursor:pointer;font-size:13px;color:#92432d;font-weight:600}details{margin:14px 0}
+.selectline{margin:11px 0;justify-content:space-between}
+.selectline select{max-width:55%}
+.divider{justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;margin:16px 0 9px}
+.divider h3{margin:0}
+.range{margin:15px 0}
+.wide{width:100%;margin-top:12px}
+.field{align-items:flex-start;border-bottom:1px solid #ebe8e0;padding:12px 0;justify-content:space-between}
+.field strong{letter-spacing:1.15px;font-size:10px;margin:1px 0 3px}
+.tiny,.row .tiny{padding:6px;color:#6a6962}
+.tiny svg{width:16px;height:16px}.locked{background:#f3ddc4;color:#8d3119}
+.mini{gap:0}
+.value{font:14px/1.43 Segoe UI,Arial;text-align:left;padding:0;white-space:pre-line;display:block;overflow-wrap:anywhere}
+#key{overflow:auto;background:#fffdf7;border:1px solid var(--line);margin:10px 17px;padding:24px;border-radius:9px;overflow-wrap:anywhere}
+#key h3{margin:0}#key p{white-space:pre-line}#key article{break-inside:avoid}#key strong{margin-top:9px}
+#key b{margin-right:7px;color:#223342}
+dialog{color:inherit;width:min(510px,95vw);max-height:88dvh;padding:24px 26px;border:1px solid var(--line);border-radius:14px;background:#fffef9;box-shadow:0 16px 100px #10212d42}
+dialog::backdrop{background:#18283070}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:16px 0}
+.checks input{flex:none}
+.sticky{position:sticky;bottom:-24px;background:#fffef9;padding:12px 0;border-top:1px solid var(--line);justify-content:flex-end}
+.files{display:grid;gap:9px;margin:20px 0}
+textarea{width:100%;font:15px/1.5 Segoe UI,Arial;color:inherit;height:112px;resize:vertical;border:1px solid var(--line);border-radius:7px;padding:10px;margin:10px 0}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#263542;color:white;padding:12px 20px;border-radius:7px}
+@media(max-width:990px){#meta{display:none}.namebar{margin-right:auto}.tools{padding:8px 8px 0}.group button{padding:6px}.zoom span{width:41px}footer{gap:8px;font-size:11px}}
+@media(max-width:760px){main{height:auto;min-height:0}header{gap:2px;height:52px}h1{font-size:20px}header button,#mast button{font-size:12px;padding:6px}header>svg{width:28px}#mast{flex-wrap:wrap;gap:5px;padding:6px 10px}.namebar{width:100%}#siteTitle{font-size:18px}#meta{display:block;font-size:11px;white-space:normal;flex:1}
+section{height:clamp(430px,64dvh,650px)}.tools{justify-content:center}#subbar{margin-top:4px}#nav button{padding:6px 8px}#key{padding:15px;margin:5px}footer{padding:5px}aside{padding:15px 18px}dialog{padding:16px}.sticky{bottom:-16px}}
+@media print{header,#mast,aside,.tools,#subbar,#key button,footer,#board,dialog,#toast{display:none!important}main,section,#key{display:block!important;overflow:visible;height:auto;background:white;margin:0;padding:0;border:none}#key p{font-size:11pt}}
+
+
+.noteRoll{justify-content:space-between;align-items:baseline}.noteRoll .tiny{padding:3px;border:none}.noteRoll svg{width:14px;height:14px}#inspect .selectline{margin-top:12px}</style>
+<header><svg width="44" height="46" viewBox="0 0 48 48" fill="#243443"><path d="M23 4h2v12h-2zM16 13h4v4h3v-4h3v4h3v-4h4v9H16zM18 21h13v21h-3v-8q-4-7-8 0v8h-2zM3 20h4v4h3v-4h4v4h2v5H5v-3H3zm3 10h10v12H4zM45 20h-4v4h-3v-4h-4v4h-2v5h11v-3h2zm-3 10H32v12h12z"/><path fill="#ac4127" d="M25 3l13 4-13 4z"/><path stroke="#fffef9" stroke-width="2" d="M24 23v4M11 33v4m26-4v4"/></svg><h1>Dungeon Flow</h1>
+<div class="push"><button id="undo" title="Undo"></button><button id="redo" title="Redo"></button></div>
+<button id="options" class="border">⚙ Options</button>
+<button id="file" class="border">File ▾</button></header>
+<div id="mast"><div class="namebar"><button id="siteTitle" title="Edit dungeon name"></button><button id="rename" title="Reroll dungeon name"></button></div><div id="meta"></div><button id="site" class="border">Site & factions</button><button id="new" class="rust">New dungeon</button></div>
+<main><aside>
+<div class="sliderbox"><label for="level">Dungeon level <output id="lv"></output></label><input type="range" id="level" min="1" max="15" step="1" title="Rescale monsters, faction power and treasure" /></div>
+<div id="cycles"><div class="row"><h2>Cycle rolls</h2><label class="push"><input id="unique" type="checkbox">No duplicates</label></div>
+<div class="wildRow"><label><input type="checkbox" role="switch" id="wild">Wild cycles</label><small id="pool"></small></div><button id="roll">Reroll structure</button><div id="cards" aria-live="polite"></div>
+<div class="credit">Cyclic Dungeon Generation · Sersa Victory<br>Inspired by Shadowdark RPG · Kelsey Dionne<br>Unofficial fan tool · Independent public tables</div></div>
+<div id="inspect"></div></aside>
+<section>
+<div class="tools"><nav class="group" id="nav"><button data-tab="0">Flowchart</button><button data-tab="1">Floor plan</button><button data-tab="2">Populated</button><button data-tab="3">Room key</button></nav>
+<div id="zoom" class="group zoom"><button id="minus" title="Zoom out"></button><span id="percent"></span><button id="plus" title="Zoom in"></button><button id="fit" title="Fit to window"></button></div></div>
+<div id="subbar"><div id="chartTabs"><button id="full">Nested</button><button id="base">Overall only</button></div><div id="subtools"></div></div>
+<div id="board" aria-label="Scroll to zoom, drag to pan"></div>
+<div id="key" hidden></div>
+<footer><span>Click ◆ to nest a cycle</span><span><b>⟶</b> One way</span><span><i></i> Sight line</span><span><b>S</b> Secret</span><span><b>●</b> Feature</span></footer></section></main>
+<dialog id="modal"><div class="row"><h2 id="heading"></h2><button class="push" id="dismiss" aria-label="Close">✕</button></div><div id="inside"></div></dialog>
+<input type="file" id="tableFile" accept=".html,.json" hidden><input type="file" id="upload" accept=".json" hidden><button id="save" hidden></button>
+<div id="toast" role="status" hidden></div>
+<script>
+const $=id=>document.getElementById(id),icon=d=>'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>',refresh=icon('M20 10a8 8 0 1 0-1 7M20 4v6h-6')
+for(let [id,d] of Object.entries({undo:'M9 5l-6 6 6 6M3 11h11q7 0 7 8',redo:'M15 5l6 6-6 6M21 11H10q-7 0-7 8',minus:'M5 12h14',plus:'M5 12h14M12 5v14',fit:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',save:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',roll:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7 8l5-2 5 2'}))$(id).insertAdjacentHTML('afterbegin',icon(d))
+const names=['','Two alternative paths','Two keys','Hidden shortcut','Dangerous route','Foreshadowing loop','Lock-and-key cycle','Blocked retreat','Monster patrol','Altered return','False goal','Simple lock-and-key','Gambit'],
+desc=['','Two equally challenging long routes lead to the same goal. Give each a distinct theme.','Each long route holds one key. Both keys are needed to open the goal.','A secret near the start bypasses the long, dangerous route.','Choose between a hazardous shortcut and a safer, longer route.','The goal is visible from the start, but only the long route reaches it.','From the locked goal, follow the long route to the key. A one-way exit leads back to the start.','A barrier beyond the goal forces a long, dangerous return to the start.','A powerful monster circles the two short paths between start and goal.','The starting area changes or becomes more dangerous on the return trip.','The nearby goal is a decoy. A long path leads from it to the true goal.','A short branch from the locked goal leads to its key.','An optional reward is visible from the goal. A dangerous obstacle guards the short path to it.'],
+colors=['#243443','#ae4024','#126b69'],roles=['Overall cycle','Sub-cycle A','Sub-cycle B'],
+die=n=>1+Math.floor(Math.random()*n)
+names.push("Prisoner’s dilemma","Rival expedition","Shifting world","Divided party","Switchback","Recursive loop")
+desc.push(
+ 'Choose one objective. Completing it makes the other unavailable. Either outcome lets you continue.',
+ 'Race a rival group to the same goal on separate routes. At the crossing, either group can help or hinder the other.',
+ 'The upper and lower routes occupy two versions of the same place. Cross between worlds to bypass the blocked sections.',
+ 'Split into two teams. Each must operate controls for the other to advance. The link allows interaction only. Reunite at the goal.',
+ 'Start in I. Enter a route and flip the switch inside it to swap both junctions. I connects Start to A and B to Goal. II connects Start to B and A to Goal.',
+ 'Both routes return to the start. Complete the sequence in order to open the exit. A wrong turn resets progress. Place clues on both routes.'
+)
+const pool=()=>$('wild').checked?18:12
+const sequences=['A → B','B → A','A → A → B','B → B → A','A → B → A','B → A → B']
+const tables={
+ 13:['Rescue prisoners or capture the villain','Take the treasure or avert disaster','Save one faction or its rival','Preserve knowledge or destroy its corrupt source'],
+ 14:['Hostile competitors','Potential allies','Pawns of a greater enemy','Explorers racing to escape'],
+ 15:['Past and present','Material and spirit worlds','Flooded and drained','Dream and nightmare'],
+ 18:sequences
+}
+function cycle(n){
+ let notes=[],keys=[],secret=false
+ if([2,6,11].includes(n)){
+ let d=die(6)
+ notes.push('d6 · '+d+' — '+(d<4?'Hard':'Soft')+' lock · '+['','Door and key','Mechanism or NPC and item','Hazard or magic to dispel','Monster to defeat or evade','Trap to disable or evade','Hazard to neutralize or evade'][d])
+ for(let j=0;j<(n===2?2:1);j++){let r=die(4);keys.push(r===1);notes.push('d4 · '+r+' — Key'+(n===2?' '+(j+1):'')+(r===1?' hidden':' in plain view'))}
+ }
+ if(n===7){let d=die(4);notes.push('d4 · '+d+' — '+['','Physical or magical barrier','One-way passage','One-way trap','Danger appears behind you'][d])}
+ if(n===10){let d=die(3);secret=d===1;notes.push('d3 · '+d+' — '+(secret?'Secret':'Visible')+' path to true goal')}
+ let sequence=''
+ if(tables[n]){
+  const choices=tables[n],roll=die(choices.length)
+  notes.push('d'+choices.length+' · '+roll+' — '+choices[roll-1])
+  if(n===18)sequence=choices[roll-1]
+ }
+ return {n,notes,keys,secret,sequence}
+}
+let state=[],past=[],future=[],expanded=true,z=1,x=0,y=0
+
+const ids=()=>state.map(c=>c.id)
+function blocked(others,id){
+ if(!$('unique').checked)return []
+ const used=[...new Set(others.map(c=>c.n).filter(n=>n<=pool()))]
+ if(used.length<pool())return used
+ return others.filter(c=>c.id===id.slice(0,-1)||c.id.slice(0,-1)===id.slice(0,-1)&&c.id.length===id.length||c.id.slice(0,-1)===id&&c.id.length===id.length+1).map(c=>c.n)
+}
+function random(others,id){let skip=blocked(others,id),n;do{n=die(pool())}while(skip.includes(n));return {...cycle(n),id}}
+function nest(id){
+ if(!expanded||ids().includes(id))return
+ change([...state,random(state,id)])
+ const item=$('cards').lastElementChild
+ item.classList.add('new')
+ const pane=document.querySelector('aside')
+ if(pane.scrollHeight>pane.clientHeight)pane.scrollTop=item.offsetTop-pane.offsetTop-10
+ const board=$('board'),unit=Math.min(board.clientWidth/layoutWidth,board.clientHeight/layoutHeight)
+ const pos=positions.get(id)
+ if(unit<.72){z=Math.max(1,Math.min(zoomLimit,.92/unit));x=-pos[0]*unit*z;y=-(pos[1]-centerY)*unit*z;view()}
+}
+function change(next,fresh=false){record();state=next;if(fresh||!world){sel=':s';makeWorld()}else sync();render()}
+function all(fresh=false){let a=[];for(let id of ['','A','B'])a.push(random(a,id));change(a,fresh)}
+$('roll').onclick=()=>all(false)
+$('unique').onchange=()=>{if($('unique').checked){let a=[];for(let c of state)a.push(a.some(t=>t.n===c.n)?random(a,c.id):c);if(a.some((c,i)=>c!==state[i]))change(a);else render()}else render()}
+for(let [id,dir] of [['undo',-1],['redo',1]])$(id).onclick=()=>{(dir<0?future:past).push(snapshot());restore((dir<0?past:future).pop())}
+$('wild').onchange=()=>{const old=[x,y,z];render();[x,y,z]=old;view()}
+function render(){
+ $('pool').textContent=pool()+' types · d'+pool()
+ $('wild').parentNode.title='Include cycles 13–18 in future rolls and choices. Existing cycles stay in place.'
+ unique.parentNode.lastChild.textContent=state.length>pool()?'Limit repeats':'No duplicates'
+ state.forEach(({id},i)=>{
+  roles[i]=id?'Sub-cycle '+id:'Overall cycle'
+  const palette=['#75529c','#945e10','#325c94','#883957','#347344']
+  const hue=[...id].reduce((h,c)=>(2*h+(c==='A'?1:2))%palette.length,0)
+  colors[i]=!id?'#243443':id==='A'?'#ae4024':id==='B'?'#126b69':palette[hue]
+ })
+ $('unique').parentNode.title='Use all '+pool()+' types before allowing repeats. After that, avoid matching adjacent cycles.'
+
+ $('undo').disabled=!past.length;$('redo').disabled=!future.length
+ $('cards').innerHTML=state.map(({n,notes},i)=>`<article style="--c:${colors[i]}"><div class="row"><svg viewBox="0 0 48 50" class="die" aria-label="Cycle ${n}"><g stroke="currentColor" stroke-width="1.6" fill="none"><path fill="currentColor" fill-opacity=".07" d="M24 2 46 18 38 44H10L2 18Z"/><path d="M24 2v7L8 21l6 18h20l6-18L24 9M8 21l-6-3m38 3 6-3M14 39l-4 5m24-5 4 5"/></g><text x="24" y="32" font-size="18" font-weight="bold" text-anchor="middle" fill="currentColor">${n}</text></svg><div class="choose"><strong>${roles[i]}${n>12?' · Wild':''}</strong><select aria-label="${roles[i]}">${names.map((t,j)=>j&&(j<=pool()||j===n)?`<option value="${j}" ${n===j?'selected':''} ${blocked(state.filter((_,k)=>k!==i),state[i].id).includes(j)?'disabled':''}>${j}. ${t}</option>`:'').join('')}</select>${icon('M5 9l7 7 7-7')}</div><button title="Reroll ${roles[i]}">${refresh}</button>${i?'<button class="remove" data-remove="'+state[i].id+'">'+icon('M5 12h14')+'</button>':''}</div><p>${desc[n]}</p>${notes.map((s,j)=>'<div class="row noteRoll"><p class="extra">'+esc(s)+'</p>'+rr('cycleNote:'+i+':'+j,'cycle detail')+'</div>').join('')}</article>`).join('')
+ document.querySelectorAll('#cards article').forEach((a,i)=>{
+ let s=a.querySelector('select');s.selectedOptions[0].textContent=names[state[i].n]
+ let replace=c=>change(state.map((v,k)=>k===i?{...c,id:v.id}:v))
+ s.onchange=()=>replace(cycle(+s.value));a.querySelector('button').onclick=()=>replace(random(state.filter((_,k)=>k!==i),state[i].id))
+ if(i){
+  const id=state[i].id,btn=a.querySelector('.remove')
+  const count=state.filter(c=>c.id.startsWith(id)).length-1
+  btn.title='Remove '+roles[i]+(count?' and '+count+' nested cycle'+(count===1?'':'s'):'')+' and restore its diamond'
+  btn.setAttribute('aria-label',btn.title)
+  const mark=on=>document.querySelectorAll('#board [data-cycle]').forEach(g=>{
+   const inside=g.dataset.cycle.startsWith(id)
+   g.classList.toggle('marked',on&&inside)
+   g.classList.toggle('muted',on&&!inside)
+  })
+  btn.onmouseenter=btn.onfocus=()=>mark(true)
+  btn.onmouseleave=btn.onblur=()=>mark(false)
+  btn.onclick=()=>{
+   change(state.filter(c=>!c.id.startsWith(id)))
+   if(!expanded)mode(true)
+   const slot=$('board').querySelector('[data-slot="'+id+'"]')
+   if(slot)slot.focus({preventScroll:true})
+  }
+ }
+ });ui();reset()
+}
+function diagram(index,cx,cy,mirror,box){
+ const {n,secret,keys,id}=state[index],col=colors[index],split=!!(box.a||box.b),i=index&&!split,R=i?110:302,H=i?87:181,r=i?24:39,w=i?2.6:4.4
+ const {dx,up,down}=box
+ const point=a=>{
+ let X=R*Math.cos(a*Math.PI/180),Y=H*Math.sin(a*Math.PI/180)
+ if(split){
+ X+=Math.sign(X)*dx
+ Y+=Math.sign(Y)*Math.min(1,Math.abs(Y)/35)*(Y<0?up:down)
+ }
+ return [X,Y]
+ }
+ let g=`<g data-cycle="${id}" transform="translate(${cx} ${cy}) scale(${mirror?-1:1} 1)" fill="${col}"><title>${roles[index]} — ${names[n]}</title>`
+ function label(X,Y,t,size=i?11:15){if(t)g+=`<text transform="translate(${X} ${Y}) scale(${mirror?-1:1} 1)" font-size="${size}" dy=".35em">${t}</text>`}
+ function dot(a,d){let [X,Y]=point(a);g+=`<circle cx="${X}" cy="${Y}" r="${d}"/>`}
+ function diamond(a,side,xy=point(a)){
+ let [X,Y]=xy,d=i?8:11,k=id+side
+ g+='<g transform="translate('+X+' '+Y+')" '+(expanded?'class="slot" data-slot="'+k+'" tabindex="0" role="button" aria-label="Roll sub-cycle '+k+'"><title>Roll sub-cycle '+k+'</title>':'>')+'<circle r="21" fill="transparent"/><rect x="'+(-d)+'" y="'+(-d)+'" width="'+2*d+'" height="'+2*d+'" transform="rotate(45)"/></g>'
+ }
+ function arc(a,b,dash=false){
+ if(b<=a)return
+ let path='M'+point(a)
+ if(split){for(let t=a+2;t<b;t+=2)path+=' L'+point(t).map(v=>v.toFixed(2));path+=' L'+point(b)}
+ else path+=' A'+R+' '+H+' 0 '+(b-a>180?1:0)+' 1 '+point(b)
+ g+='<path d="'+path+'" stroke="'+col+'" stroke-width="'+w+'" fill="none" '+(dash?'stroke-dasharray="5 7"':'')+'/>'
+ }
+ function arrow(a){let [X,Y]=point(a),[u,v]=point(a-1);if(split&&((a===528&&down)||(a===348&&up))){X=(a===528?-1:1)*(R+dx);Y=(a===528?1:-1)*r;u=X;v=Y*2}let D=Math.atan2(Y-v,X-u)*180/Math.PI;g+=`<path transform="translate(${X} ${Y}) rotate(${D}) scale(${i?1:1.45})" d="M1 0L-14 -6V6Z"/>`}
+ function node(a,t,sub){let [X,Y]=point(a);g+=`<circle cx="${X}" cy="${Y}" r="${r}" fill="#fffef9" stroke="${col}" stroke-width="${w}"/>`;label(X,Y-(sub?(i?5:8):0),t,i?10.7:16);label(X,Y+(i?7:10),sub,i?8:11)}
+ const low=n>=3&&n<=5,high=n===6||n===7||n===10,branch=n===11||n===12,go=low?493:high?224:360
+ let end=branch?450:n===10?501:low?go:540
+ let gap=Math.asin(110/302)*180/Math.PI
+ function rightSide(from,to){
+  if(n===13||n===18){
+   const cut=n===13?30:43
+   arc(from,360-cut);arc(360+cut,to)
+  }else arc(from,to)
+ }
+ if(split){
+ arc(180,270-gap);rightSide(270+gap,450-gap);arc(450+gap,end)
+ for(let [child,side,Y] of [[box.a,'A',-baseY-up],[box.b,'B',baseY+down]]){
+ const outer=110+dx,inner=child?child.radius:0
+ g+='<path d="M'+(-outer)+' '+Y+'H'+(-inner)+(branch&&side==='B'?'':' M'+inner+' '+Y+'H'+outer)+'" stroke="'+col+'" stroke-width="'+w+'"/>'
+ if(!child)diamond(0,side,[0,Y])
+ }
+ }
+ else{rightSide(180,end);diamond(n===7||n===10?316:n===6?303:270,'A');diamond(low||n===6?411:450,'B')}
+ if(n>12){
+  const edge=R+dx,fs=i?11:16,k=i?1:1.45
+  function line(d,dashed=false){
+   g+='<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="'+(dashed?w*.72:w)+'" '+(dashed?'stroke-dasharray="1 5" stroke-linecap="round"':'')+'/>'
+  }
+  function tag(X,Y,t,size=fs){
+   g+='<text data-tight="" transform="translate('+X+' '+Y+') scale('+(mirror?-1:1)+' 1)" stroke="#faf9f4" stroke-width="4" stroke-linejoin="round" paint-order="stroke" dy=".35em" font-size="'+size+'">'+t+'</text>'
+  }
+  function mark(a,t){
+   const [X,Y]=point(a),h=12*k
+   g+='<circle cx="'+X+'" cy="'+Y+'" r="'+h+'" fill="#fffef9" stroke="'+col+'" stroke-width="'+w*.75+'"/>'
+   label(X,Y,t,fs)
+  }
+  node(180,'START')
+  if(n===13){
+   if(index){
+    line('M'+point(330)+' L'+edge+' 0 L'+point(390))
+    tag(edge,0,'OR',fs*.9)
+   }
+   node(330,'GOAL','A');node(390,'GOAL','B')
+   tag(0,-fs*.75,'CHOOSE');tag(0,fs*.75,'ONE')
+  }else{
+   node(360,'GOAL')
+   if(n===14||n===16){
+    const [X,T]=point(229),B=point(491)[1]
+    line('M'+X+' '+T+'V'+B,true)
+    dot(229,4*k);dot(491,4*k)
+    tag(X,0,'↕',fs*1.5)
+    const mid=i?12:0
+    tag(mid,-fs*2.55,n===14?'PARTY':'TEAM A')
+    tag(mid,0,n===14?'CROSSING':'SIGNALS',fs*.94)
+    tag(mid,fs*2.55,n===14?'RIVALS':'TEAM B')
+    arrow(i?344:348)
+    const [ax,ay]=point(i?376:372)
+    g+='<path d="M'+ax+' '+ay+' l'+(-10*k)+' '+(11*k)+' h'+(13*k)+'Z"/>'
+   }
+   if(n===15){
+    const [X,T]=point(310),B=point(490)[1]
+    line('M'+X+' '+T+'V0H'+(-X)+'V'+B)
+    dot(310,4*k);dot(490,4*k)
+    mark(331,'×');mark(511,'×')
+    tag(0,-fs*2.6,'WORLD A');tag(0,0,'⇄ SHIFT');tag(0,fs*2.6,'WORLD B')
+   }
+   if(n===17){
+    for(const [a,t] of [[218,'I'],[322,'II'],[398,'I'],[502,'II']])mark(a,t)
+    for(const a of [237,417]){
+     const [X,Y]=point(a),d=7*k
+     g+='<rect transform="translate('+X+' '+Y+') rotate(45)" x="'+(-d)+'" y="'+(-d)+'" width="'+2*d+'" height="'+2*d+'" fill="#fffef9" stroke="'+col+'" stroke-width="'+w+'"/>'
+    }
+    tag(0,-fs*2.65,'A');tag(0,0,'◇  I ⇄ II');tag(0,fs*2.65,'B')
+   }
+   if(n===18){
+    const J=edge-(i?60:120)
+    line('M'+point(317)+' L'+J+' 0 L'+point(403))
+    line('M'+J+' 0 H'+(-edge+r))
+    line('M'+J+' 0 H'+(edge-r))
+    g+='<path transform="translate('+(-edge+r)+' 0) scale('+k+')" d="M0 0L14 -6V6Z"/>'
+    tag((J+edge-r)/2,0,'✓',fs*1.2)
+    tag(0,-fs*3.2,'A');tag(0,fs*3.2,'B')
+    tag(0,-fs*1.25,state[index].sequence,fs*1.05);tag(0,fs*1.25,'RETURN',fs*.9)
+   }
+  }
+  return g+'</g>'
+ }
+
+ if(low)arc(go,540,n===5)
+ if(n===1||n===2||branch){
+ const key=j=>(keys[j]?'S · ':'')+'KEY'+(n===2?' '+(j+1):'')
+ let dy=i?51:split?50:133
+ label(0,-dy,n===1?'THEME 1':n===2?key(0):'')
+ label(0,dy,n===1?'THEME 2':n===12?'REWARD':key(n===2?1:0))
+ if(n===12)label(i?111:250+dx,i?70:152+down,'DANGER')
+ }
+ if(low){label(i?-39:-195-dx,i?26:66+down,['SECRET','DANGER','SIGHT LINE'][n-3]);if(n===3){let [X,Y]=point(516);label(X,Y,'S',i?19:26)}}
+ if(n===6){dot(i?492:500,i?5:7);label(i?-50:-169-dx,i?48:91+down,(keys[0]?'S · ':'')+'KEY')}
+ if(n===7){dot(i?251:240,i?5:7);label(i?-21:-138-dx,i?-57:-91-up,'BARRIER')}
+ if(n===10){dot(501,i?5:7);label(i?-52:-217-dx,i?34:76+down,'TRUE GOAL');if(secret){let [X,Y]=point(i?243:239);label(X,Y,'S',i?18:25)}}
+ if(n===8||n===9){let lines=n===8?['MONSTER','PATROL']:['START','CHANGES','ON RETURN'];lines.forEach((t,j)=>label(0,(j-(lines.length-1)/2)*(i?14:20),t));if(n===9&&!index)g+=`<path d="M${-R-dx} 0h${-r-15}" stroke="${col}" stroke-width="${w}"/>`;arrow(i?344:348)}
+ if([6,7,8,9].includes(n))arrow(i?524:528)
+ node(180,'START');node(go,'GOAL',[2,6,11].includes(n)?'LOCK':n===10?'FALSE':'')
+ return g+'</g>'
+}
+const baseY=181*Math.sqrt(1-(110/302)**2)
+let layoutWidth,layoutHeight,centerY,zoomLimit=4,positions=new Map()
+function chart(){
+ const lookup=new Map(state.map((c,i)=>[c.id,i]))
+ positions.clear()
+ function measure(id){
+ const index=lookup.get(id)
+ if(index===undefined)return null
+ const a=expanded&&measure(id+'A'),b=expanded&&measure(id+'B')
+ const dx=Math.max(110,a?.radius||0,b?.radius||0)-110+(a?.radius>110||b?.radius>110?32:0)
+ const up=Math.max(0,(a?.bottom||0)-99),down=Math.max(0,(b?.top||0)-99)
+ const big=!index||a||b
+ return {index,a,b,dx,up,down,radius:big?302+dx:110,
+ top:a?baseY+up+a.top:big?201:99,bottom:b?baseY+down+b.bottom:big?201:99}
+ }
+ function draw(box,X,Y,m=false){
+ const {index,a,b,up,down}=box,c=state[index]
+ positions.set(c.id,[X,Y])
+ return diagram(index,X,Y,m,box)+(a?draw(a,X,Y-baseY-up,m):'')+(b?draw(b,X,Y+baseY+down,c.n<=2||c.n>12?m:!m):'')
+ }
+ const root=measure('')
+ layoutWidth=2*(root.radius+78);layoutHeight=expanded?root.top+root.bottom+30:564
+ centerY=(root.bottom-root.top)/2
+ zoomLimit=Math.max(4,Math.ceil(Math.max(layoutWidth,layoutHeight)/240))
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[-layoutWidth/2,centerY-layoutHeight/2,layoutWidth,layoutHeight].join(' ')+'" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle" role="group" aria-label="Dungeon flowchart"><desc>'+state.map((c,i)=>[roles[i],names[c.n],desc[c.n],...c.notes].join(' ')).join(' ')+'</desc>'+draw(root,0,0)+'</svg>'
+}
+const board=$('board')
+let lastScale=0,lastSVG
+function readableLabels(svg,scale){
+ if(lastScale===scale&&svg===lastSVG)return
+ lastScale=scale;lastSVG=svg
+ for(const text of svg.querySelectorAll('text')){
+  const size=Number(text.getAttribute('font-size')),word=text.textContent
+  const cap=text.hasAttribute('data-tight')?1.12:word==='START'?(size<12?1.12:1.25):word==='GOAL'?1.22:
+   word==='S'?1.08:/^(LOCK|FALSE|DANGER|BARRIER|TRUE GOAL|MONSTER|CHANGES|ON RETURN|PATROL)$/.test(word)?1.22:1.4
+  const pixels=size*scale
+  const factor=pixels<14?Math.min(cap,Math.pow(14/pixels,.78)):
+   pixels>23?Math.max(.73,Math.pow(23/pixels,.55)):1
+  text.style.fontSize=(size*factor).toFixed(2)+'px'
+ }
+}
+function view(){
+ const svg=board.firstElementChild
+ if(!svg||!board.clientWidth||!board.clientHeight)return
+ const scale=z*Math.min(board.clientWidth/layoutWidth,board.clientHeight/layoutHeight)
+ const W=board.clientWidth/scale,H=board.clientHeight/scale
+ svg.setAttribute('viewBox',[-W/2-x/scale,centerY-H/2-y/scale,W,H].join(' '))
+ readableLabels(svg,scale)
+ $('percent').textContent=Math.round(z*100)+'%'
+ $('minus').disabled=z<=.5;$('plus').disabled=z>=zoomLimit
+}
+new ResizeObserver(view).observe(board)
+function zoomAt(next,px=0,py=0){
+ const old=z
+ z=Math.max(.5,Math.min(zoomLimit,next))
+ if(z===old)return
+ x=px+(x-px)*z/old
+ y=py+(y-py)*z/old
+ view()
+}
+board.addEventListener('wheel',event=>{
+ if(!event.deltaY||drag)return
+ event.preventDefault()
+ const rect=board.getBoundingClientRect()
+ const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?rect.height:1)
+ const step=Math.max(-.36,Math.min(.36,delta*(event.ctrlKey?.009:.0018)))
+ zoomAt(z*Math.exp(-step),event.clientX-rect.left-rect.width/2,event.clientY-rect.top-rect.height/2)
+},{passive:false})
+function reset(){$('board').innerHTML=tab===3?'':tab?planMap():chart();x=y=0;z=1;view()}
+function mode(b){expanded=b;for(let id of ['full','base']){let active=(id==='full')===b;$(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',active)}reset()}
+$('full').onclick=()=>mode(true);$('base').onclick=()=>mode(false);$('fit').onclick=reset
+for(let k of [-1,1])$(k===1?'plus':'minus').onclick=()=>zoomAt(z+k*Math.max(.25,z*.2))
+$('board').onclick=e=>{let d=e.target.closest('.slot'),room=e.target.closest('[data-room]');if(room)selectRoom(room.dataset.room);if(d)nest(d.dataset.slot)}
+$('board').onkeydown=e=>{if(e.target.matches('[data-room]')&&['Enter',' '].includes(e.key)){e.preventDefault();selectRoom(e.target.dataset.room)}else if(e.target.matches('.slot')&&['Enter',' '].includes(e.key)){e.preventDefault();nest(e.target.dataset.slot)}}
+let drag
+$('board').onpointerdown=e=>{if(e.target.closest('.slot,[data-room]'))return;e.preventDefault();$('board').setPointerCapture(e.pointerId);drag=[e.clientX-x,e.clientY-y]}
+$('board').onpointermove=e=>{if(drag){x=e.clientX-drag[0];y=e.clientY-drag[1];view()}}
+$('board').onlostpointercapture=()=>drag=null
+
+function baseTables(){
+ const list=s=>s.split('|'),grid=(a,b,c)=>list(a).map((v,i)=>[v,list(b)[i],list(c)[i]])
+ const t={
+ 118:list('A bell tolls under the floor.|All open doors swing shut.|A courier arrives looking for a deserter.|Heavy rain spills through the ceiling.|A familiar voice calls for aid from below.|Mice flee down the nearest corridor.|A cart of stolen supplies rolls into view.'),
+ 120:list('The last surveyor sold two different maps.|A collector buys shards of painted glass.|A mercenary vanished while following a singing dog.|The wells have begun to taste of cloves.|The mason’s heirs have put a bounty on a missing seal.|A gate opens only when its shadow vanishes.'),
+ 123:list('Amber|Sunless|Iron|Hollow|Opal|Pale|Silver|Restless|Glass|Drowned|Verdant|Last').map((x,j)=>'Vault of the '+x+' '+list('Bell|Crown|Watch|Oath|Saint|Lantern|Comet|Forge|Oracle|Wolves|Choir|Gate')[j]),
+ 148:list('Cave fish leap from a pool in a sudden panic.|A lost courier clutches a wax map.|A wounded bear guards a satchel.|Three painted bats steal bright objects.'),
+ 150:list('A mine cart arrives carrying fresh bread.|Two scouts have found a singing seam of metal.|A chained centipede drags a broken cage.|A ferryman demands a memory as payment.'),
+ 172:list('A pack of dogs corners a scavenger.|Brigands inspect the foundations for a vault.|A headless knight circles a dry fountain.|A cobbler offers to trade for old coins.'),
+ 182:list('Funeral masks chant out of time.|A gravedigger is putting the valuables back.|A robed skeleton demands proof of kinship.|A cloud of moths spills from a broken urn.'),
+ 190:list('Fungal|Armored|Hollow|Coral|Thorny|Gilded|Ashen|Clockwork|Many-eyed|Bloodless'),
+ 283:list('Glass Rain|Black Salt|Quiet Thunder|the Hollow Moon|Wandering Stars|the Tenth Gate|Copper Dawn|Summer Frost'),
+ 294:list('Finds the safest footing on a ledge|Recalls every face it sees|Always knows which way leads home|Understands the speech of crows'),
+ 295:list('Objects to killing a sleeping foe|Fearful of running water|Lies about the worth of jewels|Hums at the sight of gold'),
+ party:grid('The_Silent|The_Tarnished|The_Ochre|The_Split|The_Scarlet|The_Northern|The_Glass|The_Flint','Owls|Keys|Sails|Axes|Banners|Foxes|Lanterns|Thorns','Charted a drowned city|Broke a royal siege|Lost their patron|Hunted a glass wyrm|Stole an oracle|Rescued the chancellor|Held the last bridge|Found the salt road'),
+ npc:grid('Ink-stained palms|Silver eyebrows|Crooked glasses|A wax seal on a string|A copper ear cuff|A streak of green hair|A faded blue uniform|A broken tooth','Checks every exit|Hums old hymns|Collects buttons|Speaks in questions|Counts footsteps|Sniffs the air|Sketches maps|Traces circles','Serves two patrons|Carries a forged deed|Can read the oldest script|Is heir to a lost estate|Sold a friend’s map|Has a second shadow|Owes a ghost a favor|Knows the missing heir'),
+ names:[],best:[]
+ }
+ for(let i=0;i<24;i++)t.names.push(['Bor','Eli','Kik','Pim','Thar','Mar'].map((stem,j)=>stem+list('in|a|en|o|ra|is|lo|i')[(i+3*j)%8]+['','n','s'][Math.floor(i/8)]))
+ const relic=list('sun dial|pin|casket|icon|bracelet|razor|locket|goblet|cameo|pendant')
+ for(const [j,page] of [270,272,274,276].entries())t[page]=Array.from({length:100},(_,i)=>list('Bronze|Enamel|Jade|Fine ivory|Silver|Opal|Gold|Ruby|Platinum|Star sapphire')[Math.floor(i/10)]+' '+relic[i%10]+' ('+Math.ceil((i+1)**1.25*[.25,.75,2,4][j])+' gp)')
+ const features=list('Set with river pearls|Inlaid with silver reeds|Warm in darkness|Patterned with spirals|Painted with constellations|Covered in tiny bells|Translucent edges|A tiny eye opens at dawn|Dusted with pollen|Carved with old debts|Etched with ivy|Smells of fresh bread|A surface like frost|Ivory fittings|Veined with gold|Cobalt enamel|A cracked moon emblem|Salt crystals|Tiny carved birds|Whispers when shaken')
+ for(let pg of [284,286,290,292]){
+ t[pg]=features.concat(list('Locket|Ring|Cloak|Mirror|Coin|Flute|Medallion|Book|Bracelet|Belt|Gloves|Harp|Horn|Pendant|Key|Lamp|Orb|Scarf|Stone|Brooch'))
+ t[pg+1]=list('Attracts moths|Your shadow points to the nearest enemy|Flowers wilt at your approach|Rusts copper on contact|You cannot whisper|Your footsteps chime|Horses bolt from you|You smell of smoke|You cannot tell a deliberate lie|Gives you a fear of bells|Attracts curious ghosts|Your reflection mocks you|Read any map|Once per day silence a door|Smell nearby iron|Once per day freeze a small pool|Recognize forged signatures|Hear through a wooden wall|See footsteps left within the hour|Once per day speak to a statue|Turn a stone into a glowing coal|Sense a nearby burial|Speak across a mile once a day|Walk on glass without injury')
+ }
+ for(let i=1;i<=18;i++)for(let j=0;j<4;j++){
+ const nm=list('Salt|Glass|Smoke|Bronze|Marsh|Winter|Bone|Cave|Moon|Iron|Cinder|Pale|Gloom|Grave|Stone|Amber|Black|Sun')[i-1]
+ t.best.push([nm+' '+['Crawler','Hound','Warden','Seer'][j],i,10+Math.ceil(i/2)+j,4*i+2*j+1,Math.ceil(i/6)+' '+['bite','rend','spear','spark'][j]+' +'+Math.ceil(i*.8)+' (1d'+[4,6,8,10][j]+')',0])
+ }
+ return t
+}
+let personal=false,T=baseTables()
+function useTables(data){
+ data[286]??=[];if(!Array.isArray(data.best)||!Object.keys(baseTables()).every(k=>k==="286"||Array.isArray(data[k])&&data[k].length))throw Error()
+ T=data;personal=true
+}
+try{const saved=localStorage.getItem('df.local.tables');if(saved)useTables(JSON.parse(saved))}catch{}
+$('tableFile').onchange=async event=>{
+ const f=event.target.files[0];if(!f)return
+ event.target.value=''
+ try{
+ const raw=await f.text()
+ const line=raw.split('\n').find(s=>s.startsWith('const T={'))
+ useTables(JSON.parse(line?line.slice(8):raw))
+ try{localStorage.setItem('df.local.tables',JSON.stringify(T));toast('Local tables saved in this browser. New rolls will use them.')}catch{toast('Local tables active for this tab only.')}
+ }catch{toast('Select a compatible Dungeon Flow HTML or tables JSON file.')}
+}
+
+
+
+const defaults={level:3,fold:true,density:100,size:100,spacing:100,variety:65,turns:60,count:2,magic:25,curse:12,quirk:12,hoard:20,mode:'Mixed',site:'Random',danger:'Random',place:true,grid:true,doors:true,tags:true,paint:true,shapes:true,mirror:true,angle:'Wide',groups:true,identity:true,rumors:true,details:true,items:true,boons:true,personality:true,mutations:true,rivals:true,events:true,clues:true,trapInfo:true,traits:true,links:true,patrol:true,scale:true,types:[1,3,4,5,6,7,8,9,10]}
+let cfg={...defaults},world,tab=0,sel=':s',scene,showSite=false,selection='room'
+const any=a=>a[die(a.length)-1],pick=s=>any(s.split('|')),pct=n=>die(100)<=n,clamp=(n,a,b)=>Math.min(b,Math.max(n,a)),copy=structuredClone,
+ kinds=['','Empty','Empty','Trap','Minor hazard','Solo monster','NPC','Monster mob','Major hazard','Treasure','Boss monster'],
+ short=['','Empty','Empty','Trap','Hazard','Solo','NPC','Mob','Peril','Loot','Boss'],
+ sites=['Cave','Tomb','Deep tunnels','Ruins'],dangerList=['Unsafe','Risky','Deadly'],
+ sources=[148,182,150,172],ancestries=['Dwarf','Elf','Goblin','Halfling','Half-orc','Human'],
+ zone=id=>id?'Cycle '+id:'Overall',alignment=()=>pick('Lawful|Lawful|Lawful|Neutral|Neutral|Chaotic'),
+ population=()=>any([5,5,5,5,1,1,0,0,3,3,4,2]),person=a=>any(T.names)[a],
+ monsters=[5,7,10],kindsPool=()=>[1,1,3,4,5,6,7,8,9,10].filter(k=>cfg.types.includes(k)),allowed=n=>cfg.types.includes(n),
+ mLevel=(d=0)=>clamp(cfg.level+d,1,20)
+const rolledSite=()=>any([0,0,1,2,3,3].map(i=>sites[i])),rolledDanger=()=>any([0,0,0,1,1,2].map(i=>dangerList[i]))
+function blank(){return {v:{},locks:{},note:''}}
+function reroll(o,k,fn,force=false){
+ if(!force&&o.locks[k]&&o.v[k]!=null)return
+ let s;for(let i=0;i<9;i++){s=fn();if(s!==o.v[k])break}
+ o.v[k]=s
+}
+function band(l){return l<4?270:l<7?272:l<10?274:276}
+function settingName(){
+ const part=i=>any(T[123]).split(' ')[i]
+ return 'The '+(world.profile.v.Environment?pick(['Caves|Warrens|Grotto','Barrow|Crypt|Tomb|Necropolis','Mines|Tunnels|Warrens','Abbey|Ruin|Citadel|Temple|Keep|Tower'][sites.indexOf(world.profile.v.Environment)]):part(0))+' of the '+part(3)+' '+part(4)
+}
+const siteFns={
+ 'Dungeon name':settingName,
+ 'Environment':rolledSite,'Danger':rolledDanger,
+ 'Objective':()=>pick('Rescue the prisoner|Steal the relic|Destroy the goblet|Free the spirit|Infiltrate the cult|Banish the demon|Find the lost sword|Imprison the vampire|Stop the ritual|Escape the vault')+' '+pick('before the eclipse|for the dwarven lord|at the queen’s command|without alerting the sentries|to settle a blood debt|to lift the curse'),
+ 'History':()=>pick('Pilgrims’ sanctuary|Royal mint|Frontier redoubt|Prison colony|Forbidden library|Smugglers’ refuge|Imperial quarry')+' · now '+pick('a burial ground|a rebel hideout|a breeding ground|a place of sacrifice|a sealed archive|a thieves’ market'),
+ 'Motif':()=>pick('Blackened handprints|White silk|Singing crystals|Carved moths|Red salt|Rusted chains|Silver thorns|Blind statues|Fossil shells|Cold blue embers'),
+ 'Rumor':()=>any(T[120]),'Event':()=>any(T[118]),
+ 'Encounter':()=>any(T[sources[sites.indexOf(world.profile.v.Environment)]]),
+ 'Activity':()=>{let r=die(6)+die(6);return (r<5?'Hunting':r<7?'Eating':r<9?'Building a nest':r<11?'Socializing':r===11?'Guarding':'Sleeping')+' · '+pick('close|near|near|near|far|far')},
+ 'Reaction':()=>{let n=die(6)+die(6);return n+' · '+(n<7?'Hostile':n<9?'Suspicious':n===9?'Neutral':n<12?'Curious':'Friendly')}
+}
+function profile(fresh=false){
+ const o=world.profile
+ for(let k of ['Environment',...Object.keys(siteFns).filter(k=>k!=='Environment')]){
+ const choice=k==='Environment'?cfg.site:k==='Danger'?cfg.danger:null
+ if(choice&&choice!=='Random'){o.v[k]=choice;continue}
+ if(fresh||o.v[k]==null)reroll(o,k,siteFns[k])
+ }
+}
+const teamName=()=>any(T.party)[0].replace('_',' ')+' '+any(T.party)[1]
+const groupFns={
+ 'Faction':teamName,'Leader':()=>person(population()),
+ 'Power':()=>mLevel(die(3)-2),'Aim':()=>pick('Recover the relic|Erase evidence of a betrayal|Seal the entrance|Claim the deepest chamber|Find a missing scout|Capture a living specimen|Control the water supply'),
+ 'Leverage':()=>pick('Safe passage|A copied key|A hidden refuge|A map of traps|A prisoner|A cure|A stolen charter'),
+ 'Approach':()=>pick('Trade before fighting|Ambush intruders|Demand tribute|Follow at a distance|Offer an alliance|Recruit outsiders')
+}
+const rivalFns={'Company':teamName,'Reputation':()=>any(T.party)[2],'Allegiance':()=>pick('Lawful|Neutral|Chaotic'),
+ 'Roster':()=>Array.from({length:1+die(4)},()=>{let a=population();return person(a)+' · '+ancestries[a]+' '+pick('fighter|priest|thief|wizard')+' '+(cfg.scale?mLevel(die(3)-2):die(6))}).join('\n'),
+ 'Secret':()=>pick('Betrayed an oath|Use false names|Owe the guild money|Have a treasure map|Suffer a curse|Have a powerful patron')}
+function fill(o,f,again=false){for(let k in f)if(again||o.v[k]==null)reroll(o,k,f[k])}
+function factions(){
+ while(world.factions.length<cfg.count)world.factions.push(blank())
+ world.factions.forEach(o=>fill(o,groupFns))
+ fill(world.rival,rivalFns)
+}
+function geometry(){return {flip:pct(50),offset:Math.random(),gap:Math.random(),bend:Math.random()}}
+function shape(){return {w:die(3)+3,h:die(3)+3,form:pick('Hall|Hall|Octagon|Round|Cross|Cavern'),seed:Math.random()}}
+function roomCount(c,j){
+ const long=c.n<=2||c.n>=3&&c.n<=7&&j===0||c.n===10&&j===1||[13,14,15,16].includes(c.n)
+ let n=(long?die(3)+1:die(2))*cfg.density/100
+ return Math.max(0,Math.floor(n)+(Math.random()<n%1?1:0))
+}
+function planFor(c){
+ return {n:c.n,a:roomCount(c,0),b:roomCount(c,1),...geometry()}
+}
+function makeWorld(){
+ world={profile:blank(),factions:[],rival:blank(),plans:{},rooms:{},rotation:die(2),round:0}
+ profile(true);factions();sync()
+}
+function sync(rebuild=false){
+ const plans={}
+ for(const c of state){
+ let p=world.plans[c.id]
+ plans[c.id]=p&&p.n===c.n?p:planFor(c)
+ }
+ world.plans=plans
+ scene=layout()
+ let kept={}
+ for(const pt of scene.pts){
+ let r=world.rooms[pt.key]
+ if(!r)r={...blank(),shape:shape(),kind:0}
+ kept[pt.key]=r
+ }
+ world.rooms=kept
+ if(!kept[sel])sel=':s'
+ stock(rebuild)
+ for(const p of scene.pts){const r=kept[p.key];if(r.clue&&!r.locks.Clue){let q=locate(r.clue);if(!q||q===p||!q.role)r.v.Clue=fieldFns(r,p).Clue();else r.v.Clue=r.prefix+' point to '+q.role+' (#'+q.num+').' }}
+}
+function stock(all=false){
+ const rooms=world.rooms
+ const open=scene.pts.filter(p=>!rooms[p.key].kind||all&&!rooms[p.key].pin)
+ let pool=open.map(()=>any(kindsPool()))
+ let target=open.find(p=>p.key===':g')
+ if(target&&cfg.place){
+ const high=Math.max(...pool)
+ pool.splice(pool.indexOf(high),1);populate(target,high)
+ }
+ for(const p of open.filter(p=>!cfg.place||p!==target).sort((a,b)=>b.want.length-a.want.length||b.role.length-a.role.length)){
+ let idx=cfg.place?pool.findIndex(v=>p.want.includes(v)):-1
+ if(idx<0)idx=die(pool.length)-1
+ populate(p,pool.splice(idx,1)[0])
+ }
+}
+function locate(k=sel){return scene.pts.find(p=>p.key===k)}
+function roomName(){
+ const base=pick('Silent|Sunken|Windless|Winding|Broken|Lower|Ashen|Painted|Flooded|Whispering|Lost|Ivory|Cracked|Shrouded|Frozen|Gilded')
+ return base+' '+pick(['Grotto|Sinkhole|Hollow|Pool|Chasm|Shelf|Den|Vault','Ossuary|Burial Hall|Crypt|Chapel|Shrine|Reliquary|Vault','Shaft|Causeway|Drift|Junction|Passage|Quarry|Mine','Cloister|Gallery|Hall|Courtyard|Barracks|Library|Keep'][sites.indexOf(world.profile.v.Environment)])
+}
+function monster(r){
+ let target=mLevel(r.kind===10?2:r.kind===7?-2:0)
+ let custom=cfg.mode==='Generated'||cfg.mode==='Mixed'&&pct(30)
+ if(cfg.mode==='Abstract')return 'LV '+target+' · '+pick('Ambusher|Brute|Spellcaster|Outcast|Guardian')
+ const mob=r.kind===7?die(4)+1+' × ':''
+ if(custom){
+ let quality=any(T[190]).replace(/^PL (?:[+-]\d )?/,'').split(' ')[0]
+ let lvl=clamp(target+die(3)-2,1,20)
+ return mob+quality+' '+pick('warden|prowler|hunter|sentinel|stalker|devourer')+' · LV '+lvl+'\nAC '+(10+target)+' · HP '+(lvl*4+die(6))+' · '+die(4)+' strikes +'+lvl+' (1d8)\n'+pick('Poison sting|Psychic blast|Crushing grasp|Stealthy|Reflects spells|Turns invisible|Absorbs magic')+' · weak to '+pick('cold|light|fire|salt|silver|music|acid|mirrors')
+ }
+ let list=T.best.filter(a=>Math.abs(a[1]-target)<=1)
+ if(!list.length)list=T.best.filter(a=>a[1]===Math.max(...T.best.map(b=>b[1])))
+ const env=[/bat|slime|wolf|spider|troll|ooze|goblin|bear/i,/ghost|undead|lich|mummy|skeleton|wight|vampire|zombie|ghoul|wraith/i,/worm|golem|drow|ooze|demon|beetle|dark|duergar|stone/i,/bandit|cultist|orc|knight|guard|goblin|gargoyle|rat/i][sites.indexOf(world.profile.v.Environment)]
+ const match=list.filter(a=>env.test(a[0]))
+ const [n,l,a,h,atk,page]=any(match.length&&pct(60)?match:list)
+ return mob+n+' · LV '+l+(page?' · p. '+page:'')+'\nAC '+a+' · HP '+h+' · '+atk
+}
+function treasure(r){
+ let l=Number(r.v.Creature?.match(/LV (\d+)/)?.[1]||cfg.level)+(r.v.Mutation&&cfg.mutations?2:0)
+ let pg=band(l),d=die(100)
+ if(!cfg.items)d=die(65)
+ return T[pg][d-1]+(personal?' · p. '+pg:'')+' · '+d
+}
+function magicName(r){
+ const types={290:any(T[290].slice(20)),284:pick('Shield|Chainmail|Plate mail|Leather armor'),292:pick('Axe|Bow|Mace|Sword|Dagger|Staff|Spear|Hammer'),286:'Potion'}
+ return types[r.cat]+' of '+any(T[283]).split(' of ').pop()
+}
+function fieldFns(r,p){
+ let v=r.v, k=r.kind
+ return {
+ 'Room name':roomName,
+ 'Detail':()=>pick('Cold air pours from a broken grate.|A fresh trail cuts through thick dust.|Something scratches behind the masonry.|Water drips in a slow rhythm.|Smoke clings to the ceiling.|Old campfires stain the floor.|An iron ring is set into the floor.|The air tastes of copper.|Every sound echoes twice.|Tiny bones litter the threshold.'),
+ 'Clue':()=>{let q=any(scene.pts.filter(t=>t!==p&&t.role))||locate(':g');r.clue=q.key;r.prefix=pick('Carved directions|Chalk arrows|Sketches on parchment|Warnings scratched in stone');return r.prefix+' point to '+(q.role||'a passage')+' (#'+q.num+').'},
+ 'Trap':()=>any(['Crude','Ranged','Sturdy','Sturdy','Ancient','Large'])+' · '+any(['Ensnaring','Toxic','Mechanical','Mechanical','Magical','Deadly']),
+ 'Trigger':()=>pick('Pressure plate|Moving a loose flagstone|Tripwire|Touching the latch|Crossing a thin beam|Removing an offering'),
+ 'Tell':()=>pick('Scrapes in the dust|Pinholes in the wall|A frayed cord|Blood on the lintel|A single clean tile|Dented armor nearby'),
+ 'Countermeasure':()=>pick('Wedge the moving parts|Bypass the trigger with a plank|Sever the linkage|Hold the mechanism taut|Jam the catch with iron spikes'),
+ 'Hazard':()=>k===4?pick('Short fall|Locked barrier|Dense rubble|Collapsing walls|Collapsing walls|Enfeebling magic'):pick('Long fall|Long fall|Toxic vapors|Entrapping terrain|Antimagic zone|Drowning hazard'),
+ 'Creature':()=>monster(r),'Mutation':()=>pick('Shapechanger|Fins and gills|Reflects spells|Ironlike scales|Tentacles|Wings|Telepathic|Toxic spores|Sonic blast|Two heads|Breathes fire|Acidic saliva'),
+ 'Disposition':()=>k===10?pick('Physically strongest|Religious leader|Guarded by minions|Guarded by minions|Guarded by minions|Supreme sorcerer'):k===7?pick('Stealthy|Reckless|Reckless|Magical|Primitive|Organized')+' '+pick('outcasts|minions|minions|tricksters|vermin|warriors'):pick('Sneaky|Mighty|Mighty|Clever|Clever|Mutated')+' '+pick('ambusher|brute|brute|spellcaster|spellcaster|pariah'),
+ 'Situation':()=>pick('Hiding|Captive|Captive|Wounded|Wounded|'+(cfg.rivals?'Rival crawlers':'Hiding')),
+ 'Ancestry':()=>ancestries[population()],'NPC name':()=>person(Math.max(0,ancestries.indexOf(v.Ancestry))),
+ 'Background':()=>alignment()+' · '+pick('Adolescent|Young adult|Adult|Adult|Middle-aged|Middle-aged|Elderly|Ancient')+' · '+pick('Poor|Standard|Standard|Standard|Wealthy|Extravagant'),
+ 'Occupation':()=>pick('Gravedigger|Carpenter|Scholar|Blacksmith|Tax collector|Farmer|Bartender|Beggar|Baker|Cook|Sailor|Butcher|Locksmith|Friar|Cobbler|Merchant'),
+ 'Appearance':()=>any(T.npc)[0],'Behavior':()=>any(T.npc)[1],'Secret':()=>any(T.npc)[2],
+ 'Protection':()=>pick('Hidden|Hidden|Guarded by monster|Guarded by monster|Protected by trap|Protected by hazard'),
+ 'Treasure':()=>treasure(r),'Boon':()=>pick('A debt owed by a local noble|The true name of a spirit|Sanctuary at a hidden shrine|A map to a forgotten entrance|A blessing against fear|A truce with the guards'),
+ 'Magic item':()=>magicName(r),'Feature':()=>r.cat===286?pick('Bubbles|Smells of rain|Black as ink|Suspended crystals|Shimmers like oil'):any(T[r.cat].slice(0,20)),
+ 'Benefit':()=>any(T[r.cat+1].slice(12)),'Curse':()=>any(T[r.cat+1].slice(0,12)),
+ 'Virtue':()=>any(T[294].slice(0,20)),'Flaw':()=>any(T[295].slice(0,20))
+ }
+}
+
+
+function fields(r){
+ const k=r.kind,v=r.v,keys=['Room name']
+ if(cfg.details)keys.push('Detail')
+ if(cfg.clues&&r.hint)keys.push('Clue')
+ if(k===9)keys.push('Protection')
+ if(k===3||k===9&&v.Protection==='Protected by trap'){
+ keys.push('Trap');if(cfg.trapInfo)keys.push('Trigger','Tell','Countermeasure')
+ }
+ if(k===4||k===8||k===9&&v.Protection==='Protected by hazard')keys.push('Hazard')
+ if(monsters.includes(k)||k===9&&v.Protection==='Guarded by monster'||r.guard){
+ keys.push('Creature','Disposition');if(cfg.mutations&&r.weird)keys.push('Mutation')
+ }
+ if(k===6){
+ keys.push('Situation','Ancestry','NPC name')
+ if(cfg.traits)keys.push('Background','Occupation','Appearance','Behavior','Secret')
+ }
+ if(k===9||r.loot)keys.push('Treasure')
+ if(cfg.boons&&r.boon)keys.push('Boon')
+ if(cfg.items&&r.magic){
+ keys.push('Magic item','Feature','Benefit')
+ if(r.cursed)keys.push('Curse')
+ if(r.sentient&&cfg.personality)keys.push('Virtue','Flaw')
+ }
+ return keys
+}
+function content(p,again=false){
+ const r=world.rooms[p.key],f=fieldFns(r,p)
+ if(again||!r.cat){
+ r.hint=pct(r.kind===1?60:15)
+ r.weird=pct(cfg.quirk)
+ r.loot=allowed(9)&&(monsters.includes(r.kind)&&pct(r.kind===10?85:cfg.hoard)||p.role.includes('Reward'))
+ r.boon=pct(12)&&(r.kind===6||r.kind===9)
+ r.magic=(r.kind===9||r.loot)&&pct(cfg.magic)
+ if(!['Magic item','Feature','Benefit','Curse'].some(k=>r.locks[k]))r.cat=any([284,286,290,292])
+ r.cursed=pct(cfg.curse);r.sentient=r.cat!==286&&pct(20)
+ }
+ if(again&&!r.locks.Creature)delete r.v.Creature
+ if(r.kind===9&&(again||!r.v.Protection))reroll(r,'Protection',f.Protection)
+ for(let k of fields(r)){
+ if(k==='Protection'||!again&&r.v[k]!=null)continue
+ reroll(r,k,f[k])
+ }
+}
+function populate(p,k){
+ let r=world.rooms[p.key]
+ r.kind=k
+ r.guard=cfg.patrol&&/(^| · )Patrol($| · )/.test(p.role)&&allowed(5)
+ for(let key in r.v)if(!r.locks[key])delete r.v[key]
+ content(p,true)
+}
+function refreshDetails(){for(let p of scene.pts)content(p)}
+function rescale(){
+ for(let f of world.factions)reroll(f,'Power',groupFns.Power)
+ if(cfg.scale)reroll(world.rival,'Roster',rivalFns.Roster)
+ for(let p of scene.pts){let r=world.rooms[p.key],f=fieldFns(r,p)
+ for(let k of ['Creature','Treasure'])if(fields(r).includes(k))reroll(r,k,f[k])
+ }
+}
+function layout(){
+ const lookup=new Map(state.map(c=>[c.id,c])),pts=[],edges=[]
+ const pitch=(cfg.size/100*77+cfg.spacing*.53)
+ function tile(c){
+ const id=c.id,n=c.n,P=world.plans[id],from=pts.length,first=edges.length
+ const unit=pitch*(1+P.gap*.17),h=unit*(.93+P.offset*.16)
+ function add(key,role='',want=[]){
+ const p={key:id+':'+key,id,num:pts.length+1,role,want,x:0,y:0};pts.push(p);return p
+ }
+ function link(a,b,kind='',way=[],note=''){
+ const e={a,b,kind,way,note,id};edges.push(e);return e
+ }
+ function move(t,x,y){
+ for(const p of t.pts){p.x+=x;p.y+=y}
+ for(const e of t.edges)for(const v of e.way){v[0]+=x;v[1]+=y}
+ }
+ function box(p){return {s:p,g:p,w:0,top:0,bot:0,pts:[p],edges:[]}}
+ const s=add('s',id?'Start':'Entrance'),locked=[2,6,11].includes(n)
+ if(n===9)s.role+=' · changes on return'
+ if(n===3)s.role+=' · hidden shortcut'
+ const goalRole=(id?'Goal':'Objective')+(locked?' · '+(n===2?'two keys':'locked'):n===10?' · true goal':n===13?' · either outcome':n===18?' · sequence gate':'')
+ function path(letter,num,role='',want=[]){
+ const list=[],child=lookup.get(id+letter),mid=Math.floor(num/2)
+ for(let j=0;j<=num;j++){
+ if(j===mid&&child){
+ const part=tile(child)
+ if(role){part.g.role+=' · '+role;part.g.want.push(...want)}
+ list.push(part)
+ }
+ if(j<num){
+ let special=j===mid&&!child
+ list.push(box(add(letter+j,special&&role?role:'',special?want:[])))
+ }
+ }
+ if(!list.length&&role)list.push(box(add(letter+0,role,want)))
+ return list
+ }
+ const key=j=>'Key'+(n===2?' '+(j+1):'')+(c.keys[j]?' · hidden':'')
+ const info={
+ 1:['Theme I','Theme II'],2:[key(0),key(1)],4:['',''],6:['',''],7:['',''],8:['Patrol','Patrol route'],10:['',''],11:['',''],12:['',''],13:['Choice A','Choice B'],14:['Party','Rivals'],15:['World A','World B'],16:['Team A','Team B'],17:['Switch A','Switch B'],18:['Route A','Route B']
+ }[n]||['','']
+ if(n===18)info[0]+=' · '+c.sequence
+ const wants=t=>/Key|Reward/.test(t)?[9,6]:/Danger|Barrier|False/.test(t)?[8,3,4,5]:/Patrol/.test(t)?[5,7]:/Rival/.test(t)?[6]:[]
+ let a=path('A',P.a,info[0],wants(info[0])),b=path('B',P.b,info[1],wants(info[1]))
+ function attach(p,role){p.role+=(p.role?' · ':'')+role;p.want.push(...wants(role))}
+ if(n===10){if(!a.length)a.push(box(add('false')));attach(a.at(-1).g,'False goal')}
+ if(n===6||n===11||n===12){
+  if(!b.length)b.push(box(add('end')))
+  attach(b.at(-1).g,n===12?'Reward':key(0))
+ }
+ if(n===7){if(!a.length)a.push(box(add('block')));attach(a[0].s,'Barrier')}
+ const shortcut=n===4?add('risk','Danger',[8,5,3]):null
+ const g=add('g',goalRole,[10,9])
+ function width(arr){return arr.reduce((v,t)=>v+t.w+unit,unit)}
+ function top(arr){return Math.max(0,...arr.map(t=>t.top))}
+ function bot(arr){return Math.max(0,...arr.map(t=>t.bot))}
+ let W=Math.max(width(a),width(b))
+ const single=[3,4,5,6,7,10].includes(n)
+ if(single){W=width([...a,...b])}
+ if(n===11||n===12)W=Math.max(width(a),width(b)-unit)
+ g.x=W
+ function row(arr,Y,start,end,reverse=false,inKind='',outKind='',stop=false){
+ const step=(W-arr.reduce((v,t)=>v+t.w,0))/(arr.length+1)
+ let prev=start,xx=0
+ const stack=reverse?[...arr].reverse():arr
+ for(let [j,t] of stack.entries()){
+ xx+=step
+ move(t,xx,Y)
+ const port=t.s
+ let bend=prev.y!==port.y?[[prev.x,port.y]]:[]
+ link(prev,port,j===0?inKind:'',bend)
+ prev=t.g;xx+=t.w
+ }
+ if(!stop)link(prev,end,outKind||(!arr.length?inKind:''),prev.y!==end.y?[[end.x,prev.y]]:[])
+ }
+ const both=()=>{if(!a.length)a.push(box(add('pa','Passage')));if(!b.length)b.push(box(add('pb','Passage')));W=Math.max(width(a),width(b));g.x=W}
+ function flip(t){for(const p of t.pts)p.x=t.w-p.x;for(const e of t.edges)for(const v of e.way)v[0]=t.w-v[0]}
+ function direct(){
+ if(n===4){shortcut.x=W*.5;shortcut.y=h;link(s,shortcut,'danger',[[0,h]]);link(shortcut,g,'',[[W,h]])}
+ else if(n!==10)link(s,g,n===3?'secret':n===5?'sight':'')
+ }
+ if(single&&a.length&&b.length&&W>unit*6&&cfg.fold){
+ // Fold both sequential insertions around a single open spine.
+ W=Math.max(width(a),width(b))+unit*2;g.x=W
+ const L=n===6||n===7,source=L?g:s,target=L?s:g
+ const ya=-h-bot(a),yb=ya-top(a)-h-bot(b)
+ let prev=source
+ for(const [j,t] of a.entries()){
+ const u=unit+j*unit+a.slice(0,j).reduce((v,t)=>v+t.w,0)
+ if(L)flip(t)
+ move(t,L?W-u-t.w:u,ya)
+ link(prev,t.s,j===0&&n===7?'gateback':'',j?[]:[[source.x,ya]])
+ prev=t.g
+ }
+ for(const [j,t] of b.entries()){
+ const u=2*unit+j*unit+b.slice(0,j).reduce((v,t)=>v+t.w,0)
+ if(!L)flip(t)
+ move(t,L?u:W-u-t.w,yb)
+ const rail=L?unit:W-unit
+ link(prev,t.s,!j&&n===10&&c.secret?'secret':'',j?[]:[[rail,ya],[rail,yb]])
+ prev=t.g
+ }
+ const outer=yb-top(b)-h*.8
+ link(prev,target,L?'forward':'',[[source.x,yb],[source.x,outer],[target.x,outer]])
+ direct()
+ }else if([3,4,5,6,7].includes(n)){
+ let route=[...a,...b]
+ if(!route.length){route.push(box(add('mid','Passage')));W=width(route);g.x=W}
+ if(n>=6){
+ // Traverse the long side from goal back to start.
+ const Q=[...route].reverse()
+ for(const t of Q){
+ for(const p of t.pts)p.x=t.w-p.x
+ for(const e of t.edges)for(const v of e.way)v[0]=t.w-v[0]
+ ;[t.s,t.g]=[t.g,t.s]
+ }
+ row(Q,-h-bot(Q),s,g,false,'back',n===7?'barrier':'')
+ link(s,g)
+ }else{
+ row(route,-h-bot(route),s,g)
+ direct()
+ }
+ }else if(n===10){
+ row([...a,...b],0,s,g)
+ const e=edges.slice(first).find(e=>e.a===(a.at(-1)?.g||s)&&e.id===id)
+ if(c.secret&&e)e.kind='secret'
+ }else if(n===11||n===12){
+ row(a,0,s,g)
+ let y=bot(a)+h+top(b),xx=W-unit,prev=g
+ for(const [j,t] of b.entries()){
+ const left=xx-t.w
+ for(const p of t.pts)p.x=t.w-p.x
+ for(const e of t.edges)for(const v of e.way)v[0]=t.w-v[0]
+ move(t,left,y)
+ link(prev,t.s,j===0&&n===12?'danger':'',j?[]:[[W,y]])
+ prev=t.g;xx=left-unit
+ }
+ }else{
+ if(n===13){for(const [j,l] of [a,b].entries()){if(l.length&&l.at(-1).g.role.indexOf('Choice')<0){for(let t of l)t.g.role=t.g.role.replace(/ · Choice [AB]|Choice [AB]/g,'');l.at(-1).g.role+=' Choice '+(j?'B':'A')}}}
+ if([14,15,16].includes(n)){
+ a[n===15?'push':'unshift'](box(add('xa',n===15?'Shift A':n===16?'Control A':'Crossing A')))
+ b.unshift(box(add('xb',n===15?'Shift B':n===16?'Control B':'Crossing B')))
+ }
+ both()
+ const ya=-h-bot(a),yb=h+top(b)
+ row(a,ya,s,g,false,n===17?'I':'',n===17?'II':n===15?'blocked':n===9?'forward':n===13?'choice':n===18?'return':'')
+ row(b,yb,s,g,false,n===17?'II':n===15?'blocked':n===9?'back':'',n===17?'I':n===13?'choice':n===18?'return':'')
+ if([14,15,16].includes(n)){
+ let u=(n===15?a.at(-1):a[0]).s,v=b[0].s
+ link(u,v,n===15?'shift':n===16?'signals':'cross',[[u.x,0],[v.x,0]])
+ }
+ if(n===18){
+ for(let e of edges.slice(first))if(e.id===id&&e.kind==='return'){e.b=s;e.way=[];e.kind='portal'}
+ link(s,g,'sequence',[],c.sequence)
+ }
+ }
+ const all=pts.slice(from),roads=edges.slice(first)
+ // Center a long dead-end spur by reserving a margin at the left.
+ const left=Math.min(0,...all.map(p=>p.x))
+ if(left<0){for(const p of all)p.x-=left;for(const e of roads)for(const v of e.way)v[0]-=left;W-=left}
+ if(cfg.mirror&&P.flip){
+ for(const p of all)p.y=-p.y
+ for(const e of roads)for(const v of e.way)v[1]=-v[1]
+ }
+ const ys=all.map(p=>p.y).concat(roads.flatMap(e=>e.way.map(v=>v[1])))
+ return {pts:all,edges:roads,s,g,w:W,top:-Math.min(...ys),bot:Math.max(...ys)}
+ }
+ const root=tile(state[0])
+ // Only move chambers with two straight-through passages. Leave junctions and semantic links anchored.
+ const shifted=new Map()
+ const refs=new Map(pts.map(p=>[p,[]]))
+ for(const e of edges){refs.get(e.a).push(e);refs.get(e.b).push(e)}
+ for(const p of pts){
+ const adj=refs.get(p)
+ if(adj.length!==2||adj.some(e=>e.kind||e.way.length||e.a.y!==e.b.y||e.id!==p.id))continue
+ const P=world.plans[p.id],v=Math.sin(122.71*p.num+P.bend*701)
+ const dy=Math.round(v*cfg.variety/100*pitch*.135/6)*6
+ if(dy)shifted.set(p,dy)
+ }
+ for(const e of edges){
+ let a=shifted.get(e.a)||0,b=shifted.get(e.b)||0
+ if(a!==b){
+ let mid=(e.a.x+e.b.x)/2
+ e.way=[[mid,e.a.y+a],[mid,e.b.y+b]]
+ }
+ }
+ for(let [p,dy] of shifted)p.y+=dy
+ root.top=Math.max(root.top,...pts.map(p=>-p.y));root.bot=Math.max(root.bot,...pts.map(p=>p.y))
+ const rotate=cfg.angle==='Tall'||cfg.angle==='Auto'&&root.w<root.top+root.bot
+ function transform(X,Y){
+ let u=(X-root.w/2)*(world.rotation===1?1:-1),v=Y-(root.bot-root.top)/2
+ return rotate?[v,u]:[u,v]
+ }
+ for(let p of pts)[p.x,p.y]=transform(p.x,p.y)
+ for(let e of edges)e.way=e.way.map(a=>transform(...a))
+ return {pts,edges,w:(rotate?root.top+root.bot:root.w)+pitch*1.35,h:(rotate?root.w:root.top+root.bot)+pitch*1.35}
+}
+const special={portal:'Return to start',gateback:'Barrier →',sight:'Sight only',secret:'Secret',danger:'Danger',forward:'One way →',back:'One way ←',barrier:'Barrier ←',choice:'Either goal',cross:'Rendezvous',signals:'Signals only',blocked:'Blocked',shift:'World shift',sequence:'Sequence',return:'Loop return',I:'Gate I',II:'Gate II'}
+function connections(p){
+ return scene.edges.filter(e=>e.a===p||e.b===p).map(e=>{
+ const other=e.a===p?e.b:e.a
+ let kind=special[e.kind]||''
+ if(['forward','back','barrier','gateback'].includes(e.kind))kind=(['barrier','gateback'].includes(e.kind)?'Barrier · ':'')+((e.a===p)===(['forward','gateback'].includes(e.kind))?'out only':'in only')
+ return {num:other.num,key:other.key,text:'#'+other.num+(kind?' · '+kind:'')}
+ })
+}
+
+
+const wash=['','#c8c6b7','#c8c6b7','#d28764','#daa94a','#b96d64','#5aa99f','#ae686c','#cb8440','#d9b245','#85597b']
+function planMap(){
+ const filled=tab===2,pts=scene.pts
+ const ink='#27373d',floor='#fff9e9',door='#ae552b'
+ layoutWidth=scene.w;layoutHeight=scene.h;centerY=0;zoomLimit=Math.max(5,Math.ceil(Math.max(scene.w,scene.h)/155))
+ let svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-scene.w/2} ${-scene.h/2} ${scene.w} ${scene.h}" font-family="Segoe UI,Arial,sans-serif" font-weight="700" text-anchor="middle" fill="${ink}"><defs><pattern id="tiles" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#78634d" stroke-width=".65" opacity=".32"/></pattern><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#604732" opacity=".34" stroke-width="1.2"/></pattern></defs>`
+ let roads='',walls='',hatch='',floors='',nodes='',signs='',entries=''
+ const txt=(x,y,t,size=13,col=ink)=>`<text x="${x}" y="${y}" dy=".34em" font-size="${size}" fill="${col}" paint-order="stroke" stroke="${floor}" stroke-width="2.8" stroke-linejoin="round">${esc(t)}</text>`
+ for(let e of scene.edges){
+ const points=[[e.a.x,e.a.y],...e.way,[e.b.x,e.b.y]].filter((a,j,arr)=>!j||Math.hypot(a[0]-arr[j-1][0],a[1]-arr[j-1][1])>.01)
+ if(e.kind==='portal'){
+ entries+=txt(e.a.x,e.a.y-47,'↺ #'+e.b.num,12,door)
+ continue
+ }
+ let d='M'+points.join('L'),type=e.kind
+ const ghost=['sight','signals','shift','cross','return'].includes(type)
+ if(ghost)signs+=`<path d="${d}" stroke="${type==='sight'?ink:'#5b568b'}" stroke-width="2.8" stroke-dasharray="6 6" fill="none"/>`
+ else roads+=`<path d="${d}"/>`
+ let longest=-1,mid
+ for(let j=1;j<points.length;j++){
+ const [X,Y]=points[j-1],[u,v]=points[j],dist=Math.hypot(X-u,Y-v)
+ let a=j===1?40:0,b=j===points.length-1?40:0
+ if(dist-a-b>longest){longest=dist-a-b;mid=[(X+u)/2+(u-X)*(a-b)/2/dist,(Y+v)/2+(v-Y)*(a-b)/2/dist,Math.atan2(v-Y,u-X)*180/Math.PI]}
+ }
+ if(!mid)continue
+ const [X,Y,deg]=mid
+ if(cfg.doors&&!type&&longest>14&&!e.way.length)entries+=`<rect x="-4" y="-8" width="8" height="16" transform="translate(${X} ${Y}) rotate(${deg})" stroke="${ink}" stroke-width="2.4" fill="#d3a676"/>`
+ if(type){
+ let arrows=['forward','back','barrier','gateback'].includes(type),glyph=({sight:'Eye',secret:'S',danger:'!',choice:'OR',cross:'⇄',signals:'↕',blocked:'×',shift:'⇄',sequence:'✓',return:'↺',I:'I',II:'II'})[type]
+ entries+=`<g transform="translate(${X} ${Y})"><title>${special[type]}</title><circle r="13" stroke="${door}" fill="${floor}" stroke-width="1.6"/>${arrows?`<path d="M-8 -3H0V-7L9 0L0 7V3H-8Z" transform="rotate(${deg+(['forward','gateback'].includes(type)?0:180)})" fill="${door}"/>`:txt(0,0,glyph,glyph.length>1?10:15,door)}</g>`
+ }
+ }
+ for(let p of pts){
+ const r=world.rooms[p.key],{w,h,form,seed}=r.shape,S=cfg.size/100*6
+ let W=w*S,H=h*S
+ let path='',t=cfg.shapes?form:'Hall'
+ if(t==='Round')path=`M${-W} 0a${W} ${H} 0 1 0 ${2*W} 0a${W} ${H} 0 1 0 ${-2*W} 0`
+ else if(t==='Cavern'){
+ const pp=Array.from({length:16},(_,j)=>{let an=j*Math.PI/8,f=1+.12*Math.sin(seed*91+j*3.7);return [Math.cos(an)*f*W,Math.sin(an)*f*H]})
+ path='M'+pp.join('L')+'Z'
+ }else if(t==='Cross')path='M'+[[-.55,-1],[.55,-1],[.55,-.55],[1,-.55],[1,.55],[.55,.55],[.55,1],[-.55,1],[-.55,.55],[-1,.55],[-1,-.55],[-.55,-.55]].map(([a,b])=>[a*W,b*H]).join('L')+'Z'
+ else{const a=t==='Octagon'?Math.min(W,H)*.55:0;path='M'+[[-W+a,-H],[W-a,-H],[W,-H+a],[W,H-a],[W-a,H],[-W+a,H],[-W,H-a],[-W,-H+a]].join('L')+'Z'}
+ const pos=`translate(${p.x} ${p.y})`
+ let base=`<path transform="${pos}" d="${path}"/>`
+ walls+=base
+ const idx=state.findIndex(c=>c.id===p.id),tone=filled?wash[r.kind]:colors[idx]
+ if(cfg.paint)floors+=`<path transform="${pos}" d="${path}" fill="${tone}" opacity="${filled?.42:.13}"/>`
+ const title=p.role||zone(p.id),label=filled?short[r.kind]:title.length>19?title.slice(0,17)+'…':title
+ nodes+=`<g transform="${pos}" data-room="${p.key}" tabindex="0" role="button" aria-label="Room ${p.num} · ${esc(title)}"><title>${p.num}. ${esc(title)}${filled?' · '+esc(r.v['Room name'])+' · '+kinds[r.kind]+' · '+esc(r.v.Creature||r.v['NPC name']||r.v.Trap||r.v.Hazard||r.v.Treasure||r.v.Detail||''):''}</title><path class="target" d="${path}" fill="transparent" stroke="${sel===p.key?'#bb4925':'transparent'}" stroke-width="4"/>${txt(0,0,p.num,Math.min(19,Math.min(W,H)*.8))}${cfg.tags&&(filled||p.role)?txt(0,H+15,label,filled?12:10.7,ink):''}</g>`
+ }
+ const paths=roads+walls
+ svg+=`<g fill="none" stroke-linejoin="round"><g stroke="url(#hatch)" stroke-width="28">${roads}<g stroke-width="17">${walls}</g></g><g stroke="${ink}" stroke-width="20">${roads}<g fill="${ink}" stroke-width="6">${walls}</g></g><g stroke="${floor}" stroke-width="14">${roads}<g fill="${floor}" stroke="none">${walls}</g></g>${cfg.grid?'<g stroke="url(#tiles)" stroke-width="14">'+roads+'<g fill="url(#tiles)" stroke="none">'+walls+'</g></g>':''}</g>${floors}${signs}${entries}${nodes}</svg>`
+ return svg
+}
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const footer=document.querySelector('footer'),guide=footer.innerHTML
+const opts=(arr,val)=>arr.map(v=>`<option ${v===val?'selected':''}>${esc(v)}</option>`).join('')
+const act=(id,t,cls='',tip='')=>`<button class="${cls}" data-act="${id}" title="${esc(tip)}">${t}</button>`
+const rr=(id,t)=>act(id,refresh,'tiny','Reroll '+t)
+const range=(k,t,a,b,step=1,u='')=>`<div class="range"><label for="set${k}">${t}<output>${cfg[k]}${u}</output></label><input type="range" data-cfg="${k}" id="set${k}" min="${a}" max="${b}" step="${step}" value="${cfg[k]}" data-unit="${u}"></div>`
+const checks=pairs=>`<div class="checks">${Object.entries(pairs).map(([k,t])=>`<label><input type="checkbox" data-cfg="${k}" ${cfg[k]?'checked':''}>${t}</label>`).join('')}</div>`
+const choices=(k,t,a)=>`<label class="selectline">${t}<select data-cfg="${k}">${opts(a,cfg[k])}</select></label>`
+let timer
+function toast(text){clearTimeout(timer);$('toast').hidden=false;$('toast').textContent=text;timer=setTimeout(()=>$('toast').hidden=true,2300)}
+function modal(title,inner){$('heading').textContent=title;$('inside').innerHTML=inner;$('modal').showModal();$('modal').scrollTop=0}
+$('dismiss').onclick=()=>$('modal').close()
+function optionsDialog(){
+ modal('Generation options',`<p>Apply changes to this dungeon. The cycle structure stays intact.</p>
+ <h3>Challenge & setting</h3>${range('level','Dungeon level',1,15)}
+ ${choices('site','Site type',['Random',...sites])+choices('danger','Danger',['Random',...dangerList])}
+ <p>Random rolls once per new dungeon. Level retunes creatures, factions and loot. Danger sets encounter frequency.</p>
+ <h3>Rooms & architecture</h3>
+ ${range('density','Rooms per route',0,200,10,'%')}
+ <p>At 100%, short routes add 1d2 rooms and long routes add 1d3+1. At 0%, keep junctions and required features. Nested cycles have their own rooms.</p>
+ ${range('variety','Room stagger',0,100,5,'%')+range('size','Room scale',75,135,5,'%')+range('spacing','Corridor spacing',75,200,5,'%')+choices('angle','Orientation',['Wide','Tall','Auto'])}
+ ${checks({fold:'Fold long routes',mirror:'Mirror branches',shapes:'Varied shapes',grid:'Grid lines',doors:'Door symbols',paint:'Color rooms',tags:'Map labels'})}
+ <h3>Population</h3><p>Allowed d10 results from p. 130. Empty has double weight. Disabled entries are skipped.</p>
+ <div class="checks">${[1,3,4,5,6,7,8,9,10].map(k=>`<label><input type="checkbox" data-kind="${k}" ${allowed(k)?'checked':''}>${kinds[k]}</label>`).join('')}</div>
+ ${checks({place:'Match rolls to cycles',patrol:'Patrol creatures',details:'Room details',clues:'Clues',trapInfo:'Trap interactions',traits:'NPC traits',mutations:'Monster mutations',scale:'Scale rival levels'})}
+ ${choices('mode','Monsters',['Mixed','Bestiary','Generated','Abstract'])}
+ ${range('quirk','Mutation chance',0,100,5,'%')+range('hoard','Monster loot chance',0,100,5,'%')}
+ <h3>Treasure</h3>
+ ${checks({items:'Extra magic items',personality:'Item personalities',boons:'Boons'})}
+ ${range('magic','Extra magic item with loot',0,100,5,'%')+range('curse','Magic item curse',0,100,5,'%')}
+ <h3>World & GM tools</h3>
+ ${checks({identity:'History & motif',rumors:'Rumors',groups:'Factions',rivals:'Rival crawlers',events:'Encounter tracker',links:'Faction territories'})}
+ ${range('count','Factions',1,5)}
+ <p>Density rerolls route counts. Room type and placement changes reroll unlocked contents. Other odds apply to future rolls.</p>
+ <details><summary>Rules & adaptations</summary><p>Shadowdark RPG pp. 112–131, 148, 150, 172, 182, 190–191, 194–266 and 269–295. The flowchart replaces the die-drop map. Route budgets, shapes, placement, faction power, level targeting, generated monster stats, extra gear and prompts are house rules. Dungeon level stands in for party level. Boss target +2, mobs −2, bestiary within one level where possible. Creature entries summarize attacks. Page references apply when using personal tables. Loot uses creature level or dungeon level for unguarded finds. Extra items use armor, potion, utility or weapon tables.</p></details>
+ <div class="sticky">${act('defaults','Defaults','border')+act('apply','Apply changes','rust')}</div>`)
+}
+
+
+function applySettings(){
+ const old=cfg,next={...cfg}
+ $('inside').querySelectorAll('[data-cfg]').forEach(el=>next[el.dataset.cfg]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value)
+ next.types=[...$('inside').querySelectorAll('[data-kind]:checked')].map(el=>+el.dataset.kind)
+ if(!next.types.length){$('inside').querySelector('[data-kind]').focus();return alert('Enable at least one room type.')}
+ $('modal').close()
+ edit(()=>{
+ cfg=next
+ if(old.site!==cfg.site)world.profile.v.Environment=cfg.site==='Random'?rolledSite():cfg.site
+ if(old.danger!==cfg.danger)world.profile.v.Danger=cfg.danger==='Random'?rolledDanger():cfg.danger
+ if(old.site!==cfg.site)reroll(world.profile,'Encounter',siteFns.Encounter)
+ factions()
+ if(old.density!==cfg.density)counts()
+ sync(String(old.types)!==String(cfg.types)||cfg.place!==old.place)
+ if(cfg.level!==old.level||cfg.mode!==old.mode||cfg.scale!==old.scale)rescale()
+ for(let p of scene.pts){
+ let r=world.rooms[p.key]
+ if(old.items&&!cfg.items&&r.v.Treasure)reroll(r,'Treasure',()=>treasure(r))
+ r.guard=cfg.patrol&&/(^| · )Patrol($| · )/.test(p.role)&&allowed(5)
+ }
+ refreshDetails()
+ },true)
+}
+function counts(id){
+ for(const c of state)if(id==null||id===c.id){
+ const p=world.plans[c.id];p.a=roomCount(c,0);p.b=roomCount(c,1)
+ }
+}
+function rollLayout(){
+ world.rotation=3-world.rotation
+ for(let p of Object.values(world.plans))Object.assign(p,geometry())
+ for(let r of Object.values(world.rooms))if(!r.fixed)r.shape=shape()
+ scene=layout()
+}
+function snapshot(){return copy({world,state,cfg,sel,wild:$('wild').checked,unique:$('unique').checked})}
+function record(){if(!world)return;past.push(snapshot());if(past.length>60)past.shift();future=[]}
+function restore(s){
+ world=s.world;state=s.state;sel=s.sel;cfg=s.cfg
+ $('wild').checked=s.wild;$('unique').checked=s.unique
+ scene=layout();render()
+}
+function edit(fn,fit=false){
+ record()
+ const old=[x,y,z],side=document.querySelector('aside'),sy=side.scrollTop,ky=$('key').scrollTop
+ fn();render();if(!fit){[x,y,z]=old;view()}
+ side.scrollTop=sy;$('key').scrollTop=ky
+}
+function switchTo(n){
+ const old=[x,y,z],sameMap=tab>0&&tab<3&&n>0&&n<3
+ tab=n;showSite=false;render()
+ if(sameMap){[x,y,z]=old;view()}
+ document.querySelector('aside').scrollTop=0
+}
+const dname=()=>world.profile.v['Dungeon name']
+$('level').oninput=e=>$('lv').textContent=e.target.value
+$('level').onchange=e=>edit(()=>{cfg.level=+e.target.value;rescale()})
+$('options').onclick=optionsDialog
+$('site').onclick=()=>{showSite=!showSite;ui();document.querySelector('aside').scrollTop=0}
+$('new').onclick=()=>{showSite=false;all(true);document.querySelector('aside').scrollTop=0}
+$('rename').innerHTML=refresh;$('rename').onclick=()=>rollField('profile','Dungeon name')
+$('siteTitle').onclick=()=>editor('profile','Dungeon name')
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)switchTo(+b.dataset.tab)}
+function scope(key){
+ if(key==='profile')return [world.profile,siteFns]
+ if(key==='rival')return [world.rival,rivalFns]
+ if(key.startsWith('f'))return [world.factions[+key.slice(1)],groupFns]
+ const r=world.rooms[sel];return [r,fieldFns(r,locate())]
+}
+function rollField(key,name){
+ const [o,fn]=scope(key)
+ if(o.locks[name])return toast('Unlock this field to reroll it.')
+ edit(()=>{
+ reroll(o,name,fn[name],true)
+ if(name==='Protection')content(locate())
+ if(name==='Environment'){cfg.site='Random';reroll(o,'Encounter',siteFns.Encounter)}
+ if(name==='Danger')cfg.danger='Random'
+ })
+}
+const lockIcon=icon('M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0 M12 15v2')
+function fieldsUI(key,keys){
+ const [o]=scope(key)
+ return keys.map(k=>`<div class="field"><div><strong>${k}</strong><button class="value" title="Edit ${k}" data-edit="${key}:${k}">${esc(o.v[k])}</button></div>
+ <div class="mini">${act('lock:'+key+':'+k,lockIcon,'tiny '+(o.locks[k]?'locked':''),o.locks[k]?'Unlock '+k:'Lock '+k)}${o.locks[k]?'':rr('field:'+key+':'+k,k)}</div></div>`).join('')
+}
+function editor(key,k){
+ const [o]=scope(key)
+ const vals=({'Environment':sites,'Danger':dangerList,'Ancestry':ancestries,'Protection':['Hidden','Guarded by monster','Protected by trap','Protected by hazard']})[k]
+ modal('Edit '+k.toLowerCase(),(vals?`<select id="value">${opts(vals,o.v[k])}</select>`:`<textarea maxlength="1500" id="value">${esc(o.v[k])}</textarea>`)+act('edit:'+key+':'+k,'Save edit','rust'))
+ $('value').focus()
+}
+function groupTitle(title,id){return `<div class="row divider"><h3>${title}</h3>${rr(id,title)}</div>`}
+function sitePanel(){
+ let keys=['Dungeon name','Environment','Danger','Objective']
+ if(cfg.identity)keys.push('History','Motif')
+ if(cfg.rumors)keys.push('Rumor')
+ let html=`<div class="row"><h2>Site & factions</h2>${act('closeSite','Done','border push')}</div>${groupTitle('Site profile','profile')+fieldsUI('profile',keys)}`
+ if(cfg.groups)world.factions.slice(0,cfg.count).forEach((f,j)=>{
+ html+=groupTitle('Faction '+(j+1),'faction:'+j)+fieldsUI('f'+j,Object.keys(groupFns))
+ })
+ if(cfg.rivals)html+=groupTitle('Rival crawlers','rivals')+fieldsUI('rival',Object.keys(rivalFns))+`<p>Route progress · ${world.progress||0} steps</p>${act('advance','Advance rivals','border')+act('restart','Reset')}`
+ if(cfg.events)html+=groupTitle('Encounters','encounter')+`<p>Round ${world.round} · check every ${frequency()} crawling round(s). An encounter occurs on a 1.</p>${act('round','Next round','rust')+act('check','Check now','border')}<p>${esc(world.result||'')}</p>`+fieldsUI('profile',['Encounter','Activity','Reaction','Event'])
+ return html
+}
+function frequency(){return 3-dangerList.indexOf(world.profile.v.Danger)}
+function encounter(){for(let k of ['Encounter','Activity','Reaction'])reroll(world.profile,k,siteFns[k])}
+function track(force){
+ if(!force)world.round++
+ if(force||world.round%frequency()===0){const n=die(6);world.result='d6 · '+n+(n===1?' — Encounter!':' — Quiet.');if(n===1)encounter()}
+ else world.result='No check due.'
+}
+function groupAt(p){
+ if(!cfg.groups||!cfg.links)return null
+ if(world.rooms[p.key].faction===-1)return null
+ if(world.rooms[p.key].faction<cfg.count)return world.factions[world.rooms[p.key].faction].v
+ const i=state.findIndex(c=>c.id===p.id)
+ return world.factions[(i||Math.floor(p.num/4))%cfg.count].v
+}
+
+
+function roomSelector(p){
+ return `<div class="picker">${act('prev','‹','border','Previous room')}<select id="roomPick" aria-label="Selected room">${scene.pts.map(q=>`<option value="${q.key}" ${p===q?'selected':''}>${q.num}. ${esc(tab===1?q.role||zone(q.id):world.rooms[q.key].v['Room name'])}</option>`).join('')}</select>${act('next','›','border','Next room')}</div>`
+}
+function roomPanel(){
+ const p=locate(),r=world.rooms[sel],plan=world.plans[p.id],c=state.find(c=>c.id===p.id)
+ const f=groupAt(p)
+ let html=`<div class="row"><h2>Room ${p.num}</h2>${act('focus','Locate','border push')}</div>${roomSelector(p)}
+ <strong>${zone(p.id)} · ${names[c.n]}</strong><p class="role">${esc(p.role||'Connecting chamber')}</p>
+ <div class="exits">${connections(p).map(t=>act('goto:'+t.num,t.text,'border')).join('')}</div>
+ <details><summary>Cycle rules</summary><p>${esc(desc[c.n])}</p>${c.notes.map(t=>'<p>'+esc(t)+'</p>').join('')}</details>`
+ if(tab===1){
+ html+=groupTitle('Room shape','shape')+`<label class="selectline">Style<select id="form">${opts(['Hall','Cavern','Octagon','Round','Cross'],r.shape.form)}</select></label>
+ ${['w','h'].map(k=>`<label class="selectline">${k==='w'?'Width':'Depth'} <select data-dim="${k}">${opts([4,5,6],r.shape[k])}</select></label>`).join('')}
+ <label><input type="checkbox" id="fixed" ${r.fixed?'checked':''}> Keep shape on layout reroll</label>
+ ${groupTitle(zone(p.id)+' rooms','local')}
+ <p>Extra rooms on each route. Structural chambers stay in place.</p>
+ ${['a','b'].map(k=>`<label class="selectline">Route ${k.toUpperCase()}<select data-count="${k}">${opts(Array.from({length:11},(_,i)=>i),plan[k])}</select></label>`).join('')}
+ ${range('density','Room density',0,200,10,'%')}
+ <p>Changing density rerolls counts across all cycles.</p>
+ ${act('stocked','See contents →','rust wide')}`
+ }else{
+ html+=`<div class="row divider"><h3>Contents</h3>${rr('room','this room')}</div><select id="kind" aria-label="Room type">${[1,3,4,5,6,7,8,9,10].map(k=>`<option value="${k}" ${k===r.kind?'selected':''}>${kinds[k]}</option>`).join('')}</select>
+ <label><input type="checkbox" id="pin" ${r.pin?'checked':''}> Keep on population reroll</label>
+ ${f?`<p>${esc(f.Faction)} · Power ${esc(f.Power)}</p>`:''}
+ ${cfg.groups&&cfg.links?`<label class="selectline">Territory<select id="territory"><option value="auto">Automatic</option><option value="-1" ${r.faction===-1?"selected":""}>Unclaimed</option>${world.factions.slice(0,cfg.count).map((ff,i)=>`<option value="${i}" ${r.faction===i?"selected":""}>${esc(ff.v.Faction)}</option>`).join("")}</select></label>`:""}\n <div class="exits">${act('details','Reroll details','border')+act('extra','Loot & extras','border')+(cfg.items&&r.magic?act('magicSet','↻ Whole item','border'):'')+(fields(r).includes('Trap')?act('trapSet','↻ Whole trap','border'):'')+(fields(r).includes('Creature')?act('beasts','Bestiary','border'):'')}</div>
+ ${fieldsUI('room',fields(r))}
+ ${r.v.Situation==='Rival crawlers'&&cfg.rivals?fieldsUI('rival',['Company','Roster']):''}
+ <h3>GM notes</h3><textarea id="notes" placeholder="Add notes…">${esc(r.note)}</textarea>`
+ }
+ return html
+}
+function keyHTML(){
+ const field=(k,v)=>`<p><b>${esc(k)}</b> ${esc(v)}</p>`
+ const block=(o,keys)=>keys.map(k=>field(k,o.v[k])).join('')
+ let html=`<h2>${esc(dname())}</h2><p>${esc($('meta').textContent)}</p>${block(world.profile,['Objective',...(cfg.identity?['History','Motif']:[]),...(cfg.rumors?['Rumor']:[])])}`
+ if(cfg.groups)html+=world.factions.slice(0,cfg.count).map(f=>`<article>${block(f,Object.keys(groupFns))}</article>`).join('')
+ if(cfg.rivals)html+='<article>'+block(world.rival,Object.keys(rivalFns))+'</article>'
+ html+=state.map(c=>field(zone(c.id),[names[c.n],desc[c.n],...c.notes].join(' · '))).join('')
+ return html+scene.pts.map(p=>{
+ const r=world.rooms[p.key],f=groupAt(p)
+ return `<article id="entry${p.num}"><div class="row"><h3>${p.num}. ${esc(r.v['Room name'])}</h3>${act('goto:'+p.num,'Edit','border push')}</div><strong>${kinds[r.kind]} · ${zone(p.id)} ${esc(p.role)}</strong>${field('Connections',connections(p).map(t=>t.text).join(', '))}${f?field('Territory',f.Faction):''}${block(r,fields(r).slice(1))}${r.note?field('Notes',r.note):''}</article>`
+ }).join('')
+}
+function ui(){
+ $('level').value=cfg.level;$('lv').textContent=cfg.level
+ $('siteTitle').textContent=dname()
+ $('meta').textContent=[world.profile.v.Environment,world.profile.v.Danger,'Level '+cfg.level,scene.pts.length+' rooms'].join('  ·  ')
+ $('cycles').hidden=!!tab||showSite;$('inspect').hidden=!tab&&!showSite
+ $('inspect').innerHTML=showSite?sitePanel():tab?roomPanel():''
+ $('site').classList.toggle('active',showSite)
+ $('nav').querySelectorAll('button').forEach((b,j)=>b.classList.toggle('active',j===tab))
+ $('chartTabs').hidden=!!tab;$('zoom').hidden=$('board').hidden=tab===3
+ $('key').hidden=tab!==3;footer.hidden=tab===3
+ if(tab===3)$('key').innerHTML=keyHTML()
+ $('subtools').innerHTML=!tab?'':tab===1?act('rooms','↻ Room counts','border')+act('layout','↻ Layout','border'):act('stock','↻ Population','border')+act(tab===3?'print':'focus',tab===3?'Print key':'Locate room','border')
+ footer.innerHTML=!tab?guide:'<span>Click a room to inspect</span><span>S · Secret</span><span>! · Danger</span><span>× · Blocked</span><span>Arrow · One way</span><span>Dotted · Special link</span>'
+}
+function jump(){
+ const p=locate()
+ if(tab===3){$('entry'+p.num).scrollIntoView({block:'nearest'});return}
+ let unit=Math.min(board.clientWidth/layoutWidth,board.clientHeight/layoutHeight)
+ z=Math.min(zoomLimit,Math.max(z,1.1/unit));x=-p.x*unit*z;y=-p.y*unit*z;view()
+}
+function selectRoom(id,focus=false){
+ sel=id;showSite=false;ui()
+ if(tab!==3){board.innerHTML=planMap();view()}
+ if(focus)jump()
+ document.querySelector('aside').scrollTop=0
+}
+function extra(){
+ const r=world.rooms[sel]
+ modal('Room extras',`<p>These choices affect only room ${locate().num}. Disabled features can be enabled in Options.</p><div class="checks">${Object.entries({loot:'Treasure',magic:'Magic item',cursed:'Curse',sentient:'Personality',boon:'Boon',guard:'Guardian',weird:'Mutation',hint:'Clue'}).map(([k,t])=>`<label><input type="checkbox" data-extra="${k}" ${r[k]||k==='loot'&&r.kind===9?'checked':''} ${k==='loot'&&r.kind===9||({magic:!cfg.items,boon:!cfg.boons,hint:!cfg.clues,sentient:!cfg.personality,weird:!cfg.mutations})[k]?'disabled':''}>${t}</label>`).join('')}</div><label class="selectline">Item family<select id="cat">${[284,286,290,292].map((v,j)=>`<option value="${v}" ${r.cat===v?'selected':''}>${['Armor','Potion','Utility','Weapon'][j]}</option>`).join('')}</select></label>${act('saveExtra','Apply','rust')}`)
+}
+
+
+document.addEventListener('input',e=>{let t=e.target;if(t.type==='range'&&t.dataset.cfg)t.parentNode.querySelector('output').textContent=t.value+t.dataset.unit})
+$('inspect').onchange=e=>{
+ const t=e.target,k=t.id,d=t.dataset,r=world.rooms[sel]
+ if(k==='roomPick')return selectRoom(t.value,true)
+ if(k==='notes'){record();r.note=t.value;$('undo').disabled=false;$('redo').disabled=true;if(tab===3)$('key').innerHTML=keyHTML();return}
+ edit(()=>{
+ if(k==='territory'){if(t.value==='auto')delete r.faction;else r.faction=+t.value}
+ if(k==='kind')populate(locate(),+t.value)
+ if(k==='pin'||k==='fixed')r[k]=t.checked
+ if(k==='form'){r.shape.form=t.value;cfg.shapes=true}
+ if(d.dim)r.shape[d.dim]=+t.value
+ if(d.count){world.plans[locate().id][d.count]=+t.value;sync()}
+ if(d.cfg==='density'){cfg.density=+t.value;counts();sync()}
+ },!!(d.count||d.cfg))
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act],[data-edit]')
+ if(!b)return
+ if(b.dataset.edit)return editor(...b.dataset.edit.split(':'))
+ const [a,k,t]=b.dataset.act.split(':'),r=world.rooms[sel],p=locate()
+ switch(a){
+ case 'closeSite':return $('site').click()
+ case 'defaults':{let old=cfg;cfg=copy(defaults);optionsDialog();cfg=old;return}
+ case 'apply':return applySettings()
+ case 'field':return rollField(k,t)
+ case 'lock':return edit(()=>{let o=scope(k)[0];o.locks[t]=!o.locks[t]})
+ case 'edit':{
+ let val=$('value').value.trim();if(!val)return
+ $('modal').close()
+ return edit(()=>{scope(k)[0].v[t]=val;if(t==='Clue')delete r.clue
+ if(t==='Protection')content(p)
+ if(t==='Environment'){cfg.site=val;reroll(world.profile,'Encounter',siteFns.Encounter)}
+ if(t==='Danger')cfg.danger=val})
+ }
+ case 'profile':return edit(()=>profile(true))
+ case 'faction':return edit(()=>fill(world.factions[k],groupFns,true))
+ case 'rivals':return edit(()=>fill(world.rival,rivalFns,true))
+ case 'encounter':return edit(encounter)
+ case 'advance':case 'restart':return edit(()=>world.progress=a==='advance'?(world.progress||0)+1:0)
+ case 'round':case 'check':return edit(()=>track(a==='check'))
+ case 'focus':return jump()
+ case 'goto':case 'prev':case 'next':return selectRoom(scene.pts[a==='goto'?k-1:(p.num+(a==='next'?0:-2)+scene.pts.length)%scene.pts.length].key,true)
+ case 'layout':return edit(rollLayout,true)
+ case 'local':case 'rooms':return edit(()=>{counts(a==='local'?p.id:null);sync()},true)
+ case 'shape':return edit(()=>{r.shape=shape();cfg.shapes=true})
+ case 'stocked':return switchTo(2)
+ case 'cycleNote':return edit(()=>{
+ const c=state[+k],j=+t
+ let v
+ for(let tries=0;tries<12;tries++){v=cycle(c.n);if(c.notes[j]!==v.notes[j])break}
+ c.notes[j]=v.notes[j]
+ if(j>0&&c.keys.length)c.keys[j-1]=v.keys[j-1]
+ if(c.n===10)c.secret=v.secret
+ if(c.n===18)c.sequence=v.sequence
+ sync()
+ })
+ case 'room':return edit(()=>populate(p,any(kindsPool())))
+ case 'details':return edit(()=>content(p,true))
+ case 'stock':return edit(()=>stock(true))
+ case 'magicSet':return edit(()=>{
+ const list=['Magic item','Feature','Benefit','Curse','Virtue','Flaw']
+ if(!list.some(k=>r.locks[k]))r.cat=any([284,286,290,292])
+ for(let k of list)if(fields(r).includes(k))reroll(r,k,fieldFns(r,p)[k])
+ })
+ case 'trapSet':return edit(()=>{for(let k of ['Trap','Trigger','Tell','Countermeasure'])if(fields(r).includes(k))reroll(r,k,fieldFns(r,p)[k])})
+ case 'beasts':return modal('Choose a creature','<p>Choose an entry for the current room.</p><select id="beastPick">'+T.best.map(([n,l],i)=>'<option value="'+i+'">'+esc(n)+' · LV '+l+'</option>').join('')+'</select>'+act('beastSet','Use creature','rust'))
+ case 'beastSet':{
+ let [n,l,ac,h,atk,page]=T.best[+$('beastPick').value]
+ $('modal').close()
+ return edit(()=>{r.v.Creature=(r.kind===7?die(4)+1+' × ':'')+n+' · LV '+l+(page?' · p. '+page:'')+'\nAC '+ac+' · HP '+h+' · '+atk})
+ }
+ case 'extra':return extra()
+ case 'saveExtra':{
+ $('modal').close()
+ return edit(()=>{
+ document.querySelectorAll('[data-extra]').forEach(el=>r[el.dataset.extra]=el.checked)
+ if(r.cat!==+$('cat').value){
+ r.cat=+$('cat').value
+ for(const f of ['Magic item','Feature','Benefit','Curse'])if(!r.locks[f])delete r.v[f]
+ }
+ content(p)
+ })
+ }
+ case 'print':$('modal').close();if(tab!==3)switchTo(3);return window.print()
+ case 'tables':$('modal').close();return $('tableFile').click()
+ case 'forget':localStorage.removeItem('df.local.tables');T=baseTables();personal=false;$('modal').close();return toast('Standard tables restored for new rolls.')
+ case 'download':$('modal').close();return download(JSON.stringify(snapshot()),'json','application/json')
+ case 'load':$('modal').close();return $('upload').click()
+ case 'svg':$('modal').close();return exportSVG()
+ }
+})
+function download(data,ext,type){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([data],{type}));a.download=dname().replace(/[^a-z0-9 -]/gi,'').slice(0,70)+'-'+['cycles','plan','populated','key'][tab]+'.'+ext;a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+function exportSVG(){
+ const doc=new DOMParser().parseFromString(tab?planMap():chart(),'image/svg+xml'),svg=doc.documentElement
+ svg.setAttribute('width',Math.ceil(layoutWidth*2));svg.setAttribute('height',Math.ceil(layoutHeight*2))
+ svg.querySelectorAll('.target').forEach(n=>n.remove())
+ svg.querySelectorAll('[tabindex]').forEach(n=>n.removeAttribute('tabindex'))
+ download(new XMLSerializer().serializeToString(doc),'svg','image/svg+xml')
+}
+$('file').onclick=()=>modal('Dungeon files',`<div class="files">${act('download','Save dungeon · JSON','rust')+act('load','Load dungeon · JSON','border')+(tab!==3?act('svg','Export current view · SVG','border'):'')+act('print','Print room key / Save PDF','border')}</div><h3>Random tables</h3><p>${personal?'Using your personal tables.':'Using the public edition’s original tables.'} To use your own tables for future rolls, select your offline DungeonFlow.html. Data stays in this browser. Choose New dungeon to use them throughout.</p><div class="files">${act('tables','Import local tables','border')+(personal?act('forget','Remove local tables','border'):'')}</div><p>Save a JSON file to reopen the dungeon with its layers and edits. Reloading the page starts a new dungeon.</p>`)
+$('upload').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;e.target.value=''
+ const orig=snapshot()
+ try{
+ const s=JSON.parse(await file.text())
+ if(!s.world?.rooms||!s.cfg?.types?.length||s.state[0].id!==''||!s.state.every(c=>/^[AB]*$/.test(c.id)&&names[c.n]&&Number.isInteger(c.n)&&['a','b'].every(k=>Number.isInteger(s.world.plans[c.id][k])&&s.world.plans[c.id][k]<=10)))throw Error()
+ record();restore(s);toast('Dungeon loaded')
+ }catch{restore(orig);toast('Could not open that dungeon file.')}
+}
+
+all();mode(true)
+</script></html>
